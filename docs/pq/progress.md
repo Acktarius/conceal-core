@@ -47,3 +47,24 @@ Paper read on 2026-12-10 (HTML v1): Kyber1024 key-exchange target and Dilithium5
 ### Next
 
 Unchanged from the entry above.
+
+## 2026-12-10 — Per-job confidence assessment
+
+[confidence.md](confidence.md) was added: for each of the 25 §11 jobs plus the unscored KX-1 and AU-1, the information, code, tests and background knowledge needed to raise confidence to 88, plus nine cross-cutting asks ordered by how many jobs they unlock.
+
+### What changed
+
+- Created [confidence.md](confidence.md): summary table, cross-cutting asks, one section per job with tagged asks ([info], [code], [test], [bg]), and a verification log.
+- [roadmap.md](roadmap.md): Sources bullet and last-updated line extended to cite it. No score, status or job text changed.
+- No code, config or consensus change.
+
+### Checks
+
+- External facts re-checked on 2026-12-10 with web research (Perplexity): FIPS 207 has no public draft (NIST expects final publication 2027); NIST SP 800-227 final 2025-09-18, §4.6 combiner construction, X-Wing as cited example; Winterfell/Plonky3/Stwo all Rust with no verified C API, Plonky3 the only candidate with a public audit report and a separate unaudited recursion project; no audited Ed25519-in-STARK gadget established; liboqs `OQS_KEM_keypair_derand` ML-KEM-only with a reported 64-byte seed conflicting with FIPS 203 (TODO: verify at pin); OpenSSL 3.5 EVP exposes ML-KEM/ML-DSA/SLH-DSA, SHAKE256, ChaCha20-Poly1305 but not XChaCha20-Poly1305; arXiv 2606.07341 confirmed as the LLM-migration testing study (the roadmap's failure-clustering claim rests on the repository's own paper read, not the web pass).
+- Documentation only. No build or tests run.
+
+### Next
+
+- P0-4 PR (unchanged, still first).
+- Maintainer review of DEC-PQ-0001 to DEC-PQ-0007 (unchanged, now also the top cross-cutting ask in confidence.md).
+- Resolve the three TODOs in confidence.md's verification log when libraries are pinned: liboqs seed-keygen length, liboqs KAT vector paths, OpenSSL 3.5 LTS status.
