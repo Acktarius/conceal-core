@@ -89,3 +89,26 @@ Unchanged from the entry above.
 - Maintainer review of [formulaes.md](formulaes.md); no decision changed.
 - P0-4 PR (unchanged, still first).
 - Resolve the TODOs in [formulaes.md](formulaes.md) and [confidence.md](confidence.md)'s verification log when libraries are pinned: liboqs seed-keygen length, liboqs KAT vector paths, hybrid KDF binding, P-384/RSA-3072 sizes, domain separation, HQC spec revision.
+
+## 2026-12-11 — Formula anchors fixed; open questions per job
+
+Branch `pq` at `2cbd81d4` (`origin/pq` after `git fetch origin pq`). That commit adds [review-final.md](review-final.md) and the four reviews it consolidates; code is unchanged since `80fcb804`.
+
+### What changed
+
+- [formulaes.md](formulaes.md): every anchor re-verified and the wrong ones fixed. `TRANSACTION_VERSION_1/2` at `src/CryptoNoteConfig.h:162-163`. The ring-size check at `src/CryptoNoteCore/Blockchain.cpp:2360`, inside `Blockchain::checkTransactionInputs`. `WalletGreen` writes `WalletSerializerV2::SERIALIZATION_VERSION = 6`; 5 is the V1 converter constant, and `walletd` has no container of its own. `check_inputs_types_supported` takes no height. The P1-4 Base58 length is recomputed with the block formula (8 bytes → 11 characters), giving 4,730 characters for the keys-only two-family address. The method citation is removed from P0-1. `roadmap.md:N` citations become section names. A re-verification table records each correction. The earlier "roadmap.md:88 anchor drift" note is marked superseded, because the roadmap was right.
+- [roadmap.md](roadmap.md): each of the 27 jobs gained **Open questions before start**, drawn from a 2026-12-10 confidence-gap analysis and re-checked against the code. Questions only. P1-1, P2-1c and P2-3 record a working assumption, not a decision: the tree stays C++11, and new STARK code will probably be Rust behind a narrow interface. P2-1c now names `Blockchain::checkTransactionInputs` (it said `check_tx_inputs`). Sources link [review-final.md](review-final.md), the four input reviews and the two CCX documents; the line saying the CCX documents were held outside this repository is marked superseded.
+- No code, config or consensus change. No score or status changed. DEC-PQ-0001 … DEC-PQ-0007 stay Proposed; the Rust assumption has no DEC.
+
+### Checks
+
+- Code anchors re-read on `2cbd81d4`: `CryptoNoteConfig.h`, `Blockchain.cpp`/`.h`, `CryptoNoteFormatUtils.cpp`, `CryptoNoteSerialization.cpp`, `crypto.cpp`, `Account.cpp`, `Mnemonics.cpp`, `chacha8.h`, `TransactionExtra.h`/`.cpp`, `WalletSerializationV1.cpp`, `WalletSerializationV2.h`, `WalletGreen.cpp`, `WalletLegacySerializer.cpp`, `PaymentGateService.cpp`, `WalletService.cpp`, `Base58.cpp`, `CMakeLists.txt`, and release workflows for `SHA256SUMS`.
+- Doc anchors re-read: every `confidence.md:N`, `DECISIONS.md:83`, `docs/DECISIONS.md` DEC-0004, `review-final.md` and plan-document line cited by [formulaes.md](formulaes.md).
+- Arithmetic: legacy address 71 bytes → 98 characters; two-family keys-only address 3,440 bytes → 4,730 characters.
+- Documentation only. No build or tests run.
+
+### Next
+
+- Maintainers answer the open questions per job, starting with the DEC-PQ entries.
+- If a DEC on the Rust working assumption is wanted, it needs its own Proposed entry; none was added here.
+- P0-4 PR (unchanged, still first).
