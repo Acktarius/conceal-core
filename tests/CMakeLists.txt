@@ -36,6 +36,15 @@ add_executable(ChainAudit ChainAudit/main.cpp ChainAudit/ChainAudit.cpp)
 target_include_directories(UnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(ChainAudit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
+add_executable(HttpParserLimitTests
+  UnitTests/HttpParserLimits.cpp
+  ../src/HTTP/HttpParser.cpp
+  ../src/HTTP/HttpRequest.cpp
+  ../src/HTTP/HttpResponse.cpp
+  ../src/HTTP/HttpParserErrorCodes.cpp)
+target_include_directories(HttpParserLimitTests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+set_property(TARGET HttpParserLimitTests PROPERTY OUTPUT_NAME "http_parser_limit_tests")
+
 add_executable(DifficultyTests Difficulty/Difficulty.cpp)
 add_executable(HashTargetTests HashTarget.cpp)
 add_executable(HashTests Hash/main.cpp)
@@ -119,6 +128,7 @@ add_test(UnitTests unit_tests --gtest_filter=-WalletApi.*:WalletApi_makeTransact
 
 add_test(DifficultyTests difficulty_tests ${CMAKE_CURRENT_SOURCE_DIR}/Difficulty/data.txt)
 add_test(HashTargetTests hash_target_tests)
+add_test(HttpParserLimitTests http_parser_limit_tests)
 foreach(hash IN ITEMS fast slow tree)
   add_test(hash-${hash} hash_tests ${hash} ${CMAKE_CURRENT_SOURCE_DIR}/Hash/tests-${hash}.txt)
 endforeach(hash)
