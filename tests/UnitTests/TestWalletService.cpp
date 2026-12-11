@@ -1058,3 +1058,51 @@ TEST_F(WalletServiceTest_getUnconfirmedTransactionHashes, wrongAddressFilter) {
 
   ASSERT_EQ(make_error_code(cn::error::BAD_ADDRESS), ec);
 }
+
+// InProcessNode::getKnownBlockCount returns CryptoNoteProtocolHandler::getObservedHeight,
+// which stays 0 until a peer handshake updates it. getTransaction subtracts that count
+// from the transaction block index with uint32_t arithmetic.
+class ZeroObservedHeightNode : public INodeDummyStub {
+public:
+  uint32_t getKnownBlockCount() const override { return 0; }
+};
+
+struct ConfirmedPaymentWallet : public IWalletBaseStub {
+  explicit ConfirmedPaymentWallet(platform_system::Dispatcher& dispatcher)
+      : IWalletBaseStub(dispatcher) {}
+
+  WalletTransactionWithTransfers getTransaction(const crypto::Hash&) const override {
+    return stored;
+  }
+
+  WalletTransactionWithTransfers stored;
+};
+
+TEST(WalletServiceConfirmations, knownBlockCountBelowBlockIndexDoesNotWrap) {
+  logging::ConsoleLogger logger;
+  logger.setMaxLevel(logging::ERROR);
+  cn::Currency currency(cn::CurrencyBuilder(logger).currency());
+  platform_system::Dispatcher dispatcher;
+  ZeroObservedHeightNode node;
+  ConfirmedPaymentWallet wallet(dispatcher);
+
+  crypto::Hash hash;
+  std::fill(std::begin(hash.data), std::end(hash.data), static_cast<uint8_t>(1));
+  wallet.stored.transaction.hash = hash;
+  wallet.stored.transaction.state = WalletTransactionState::SUCCEEDED;
+  wallet.stored.transaction.blockHeight = 5;
+  wallet.stored.transaction.extra.clear();
+
+  WalletConfiguration config;
+  config.walletFile = "test";
+  config.walletPassword = "test";
+  WalletService service(currency, dispatcher, node, wallet, wallet, config, logger, false);
+
+  TransactionRpcInfo info;
+  std::error_code ec = service.getTransaction(common::podToHex(hash), info);
+
+  ASSERT_FALSE(ec);
+  ASSERT_EQ(5u, info.blockIndex);
+  // Saturating result: the node has not observed a height above this block.
+  ASSERT_EQ(0u, info.confirmations);
+}
