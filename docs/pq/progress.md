@@ -68,3 +68,24 @@ Unchanged from the entry above.
 - P0-4 PR (unchanged, still first).
 - Maintainer review of DEC-PQ-0001 to DEC-PQ-0007 (unchanged, now also the top cross-cutting ask in confidence.md).
 - Resolve the three TODOs in confidence.md's verification log when libraries are pinned: liboqs seed-keygen length, liboqs KAT vector paths, OpenSSL 3.5 LTS status.
+
+## 2026-12-10 — Per-job formulas file
+
+[formulaes.md](formulaes.md) was added: for each of the 27 jobs (KX-1, AU-1, P0-1 … P5-1, in [roadmap.md](roadmap.md) order), the formulas, equations and cryptographic statements the job turns on, plus a cross-cutting C++11-vs-Rust section and a sources section recording every file read and every external fact verified. No confidence score changed, no job text changed, no decision made. DEC-PQ-0001 … DEC-PQ-0007 stay Proposed.
+
+### What changed
+
+- Created [formulaes.md](formulaes.md).
+- [roadmap.md](roadmap.md): last-updated line and Sources bullet extended to cite it. No code, config or consensus change. No file under docs/pq/ other than progress.md and roadmap.md was modified.
+
+### Checks
+
+- External facts re-verified on 2026-12-10 with Perplexity: SLH-DSA-SHA2-128s (pk 32 B, sig 7,856 B, sk 64 B) and HQC-128 (pk 2,249 B) against FIPS 205 and the 2025-02-19 HQC spec; earlier logs: ML-KEM-768 sizes, ML-DSA-65 sizes, SP 800-227 final 2025-09-18, OpenSSL 3.5 LTS and hybrid group facts, all logged in [formulaes.md](formulaes.md#sources).
+- Arithmetic re-checked by hand: two-family address ≈ 4.7 KB (3,433 B × 1.365); P1-5 rows 2/10/40 reproduce (row 40 drift documented, not fixed); sunset blocks from 2026-12-05 (1,069,920 → 2030-12-30; 2031-01-01 = 1,071,360; 2031-12-31 ≈ 1,333,440, not the review row's 1.81M).
+- Documentation only. No build or tests run.
+
+### Next
+
+- Maintainer review of [formulaes.md](formulaes.md); no decision changed.
+- P0-4 PR (unchanged, still first).
+- Resolve the TODOs in [formulaes.md](formulaes.md) and [confidence.md](confidence.md)'s verification log when libraries are pinned: liboqs seed-keygen length, liboqs KAT vector paths, hybrid KDF binding, P-384/RSA-3072 sizes, domain separation, HQC spec revision.

@@ -4,7 +4,7 @@ The post-quantum (PQ) track for conceal-core. It lists the 25 jobs of the CCX-PQ
 
 This track is separate from the node roadmap in [../roadmap.md](../roadmap.md). The PQ fork uses its own height. It does not share the unscheduled height of node slices 3, 3.5, 3.6 and 4. Pruning and new chain stores come after node slice 5 (MDBX).
 
-Last updated: 2026-12-10, because [confidence.md](confidence.md) was added: a per-job assessment of the information, code, tests and background knowledge each job needs to reach 88, with external facts re-verified by web research the same day. No score changed, no other job text changed. Earlier the same day, P2-1a, P2-1b, P2-1e and the P2-1g checkpoint-signature slice began citing [arXiv 2606.07341](https://arxiv.org/html/2606.07341) for test method. No other job cites it. Earlier the same day, the track was created from the 2026-12-10 feasibility assessment of CCX-PQ-002 v0.10 against `development` at `22815c8f`. No code changed.
+Last updated: 2026-12-10, because [confidence.md](confidence.md) was added: a per-job assessment of the information, code, tests and background knowledge each job needs to reach 88, with external facts re-verified by web research the same day. No score changed, no other job text changed. Earlier the same day, P2-1a, P2-1b, P2-1e and the P2-1g checkpoint-signature slice began citing [arXiv 2606.07341](https://arxiv.org/html/2606.07341) for test method. No other job cites it. Earlier the same day, [formulaes.md](formulaes.md) was added: per-job formulas, equations and cryptographic statements for the 27 jobs, a cross-cutting C++11-vs-Rust section, and a sources section recording every file read and every external fact verified. No score changed, no job text changed. Earlier the same day, the track was created from the 2026-12-10 feasibility assessment of CCX-PQ-002 v0.10 against `development` at `22815c8f`. No code changed.
 
 ## Sources
 
@@ -12,6 +12,7 @@ Last updated: 2026-12-10, because [confidence.md](confidence.md) was added: a pe
 - Final review of CCX-PQ-002, 2026-12-09. Findings F-1 to F-9 below are from it.
 - Feasibility assessment, 2026-12-10: the 25 jobs, the scores, and the code facts. Logged in [progress.md](progress.md).
 - Per-job confidence assessment, 2026-12-10: what information, code, tests or background knowledge would move each job to 88 or above, with external fact checks. [confidence.md](confidence.md).
+- Per-job formulas and crypto, 2026-12-10: the formulas, equations and cryptographic statements for each job in the track, plus the C++11-vs-Rust cross-cutting section. [formulaes.md](formulaes.md).
 
 ## Rules for this track
 
