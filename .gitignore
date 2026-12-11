@@ -41,7 +41,7 @@ external/FTXUI/
 
 
 # Extra docs
-docs/pq/review*
+docs/pq/private*
 security/
 # repo-kit py-indexer
 .repo-kit/tools/py-indexer/repos.json
