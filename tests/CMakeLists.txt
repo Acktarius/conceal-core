@@ -39,6 +39,8 @@ target_include_directories(ChainAudit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 add_executable(DifficultyTests Difficulty/Difficulty.cpp)
 add_executable(HashTargetTests HashTarget.cpp)
 add_executable(HashTests Hash/main.cpp)
+add_executable(RpcCorsTests RpcCors/RpcCorsTests.cpp)
+add_dependencies(RpcCorsTests version)
 
 target_link_libraries(CoreTests TestGenerator CryptoNoteCore Serialization System Logging Common crypto BlockchainExplorer ${Boost_LIBRARIES})
 target_link_libraries(IntegrationTests IntegrationTestLibrary Wallet NodeRpcProxy InProcessNode P2P Rpc Http Transfers Serialization System CryptoNoteCore Logging Common crypto BlockchainExplorer gtest libminiupnpc-static ${Boost_LIBRARIES})
@@ -57,6 +59,7 @@ target_link_libraries(ChainAudit CryptoNoteCore Serialization System Logging Com
 target_link_libraries(DifficultyTests CryptoNoteCore Serialization crypto Logging Common ${Boost_LIBRARIES})
 target_link_libraries(HashTargetTests CryptoNoteCore crypto)
 target_link_libraries(HashTests crypto)
+target_link_libraries(RpcCorsTests CryptoNoteCore P2P Rpc Http Serialization System Logging Common crypto BlockchainExplorer libminiupnpc-static ${Boost_LIBRARIES})
 
 
 add_custom_target(tests DEPENDS NodeRpcProxyTests PerformanceTests SystemTests UnitTests DifficultyTests HashTargetTests ChainAudit)
@@ -94,6 +97,7 @@ set_property(TARGET ChainAudit PROPERTY OUTPUT_NAME "conceal-chain-audit")
 set_property(TARGET DifficultyTests PROPERTY OUTPUT_NAME "difficulty_tests")
 set_property(TARGET HashTargetTests PROPERTY OUTPUT_NAME "hash_target_tests")
 set_property(TARGET HashTests PROPERTY OUTPUT_NAME "hash_tests")
+set_property(TARGET RpcCorsTests PROPERTY OUTPUT_NAME "rpc_cors_tests")
 
 add_dependencies(ChainAudit version)
 
@@ -103,6 +107,7 @@ if(${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR APPLE AND NOT ANDROID)
   target_link_libraries(TransfersTests -lresolv)
   target_link_libraries(UnitTests -lresolv)
   target_link_libraries(ChainAudit -lresolv)
+  target_link_libraries(RpcCorsTests -lresolv)
 endif()
 
 include(CTest)
@@ -117,6 +122,7 @@ add_test(TransfersTests transfers_tests)
 add_test(UnitTests unit_tests --gtest_filter=-WalletApi.*:WalletApi_makeTransaction.*:WalletApi_commitTransaction.*:WalletApi_rollbackUncommitedTransaction.*:tx_pool.TxPoolDoesNotAcceptInvalidFusionTransaction:TxPool_FillBlockTemplate.TxPoolAddsFusionTransactionsToBlockTemplateNoMoreThanLimit:TxPool_FillBlockTemplate.TxPoolContinuesToAddOrdinaryTransactionsUpTo125PerCentOfMedianAfterAddingFusionTransactions:WalletLegacyApi.sendSeveralTransactions)
 
 
+add_test(RpcCorsTests rpc_cors_tests)
 add_test(DifficultyTests difficulty_tests ${CMAKE_CURRENT_SOURCE_DIR}/Difficulty/data.txt)
 add_test(HashTargetTests hash_target_tests)
 foreach(hash IN ITEMS fast slow tree)
