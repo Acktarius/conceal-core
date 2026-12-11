@@ -29,7 +29,9 @@ add_executable(CryptoTests ${CryptoTests})
 add_executable(IntegrationTests ${IntegrationTests})
 add_executable(NodeRpcProxyTests ${NodeRpcProxyTests})
 add_executable(PerformanceTests ${PerformanceTests})
-add_executable(SystemTests ${SystemTests})
+add_executable(SystemTests ${SystemTests}
+  ${CMAKE_SOURCE_DIR}/src/P2p/LevinProtocol.cpp
+  ${CMAKE_SOURCE_DIR}/src/Common/VectorOutputStream.cpp)
 add_executable(TransfersTests ${TransfersTests})
 add_executable(UnitTests ${UnitTests})
 add_executable(ChainAudit ChainAudit/main.cpp ChainAudit/ChainAudit.cpp)
