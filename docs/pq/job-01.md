@@ -1,6 +1,6 @@
 # Job 01 — KX-1. TLS 1.3 and SSH hybrid key exchange
 
-**Source:** docs/pq/roadmap.md § KX-1. Confidence: not scored. Fork: no.
+**Source:** docs/pq/roadmap.md § KX-1. Confidence: not scored. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Protect RPC and operator traffic against harvest-now-decrypt-later now, with no daemon change (roadmap lines 109–119). Proposed approach: put public RPC endpoints behind a reverse proxy built on OpenSSL 3.5 or later, TLS 1.3 only, with `X25519MLKEM768` first in the group list (the OpenSSL 3.5 default). On seed, CI and deploy hosts, run OpenSSH 10.0 or later (default `mlkem768x25519-sha256`), or 9.9 with `KexAlgorithms mlkem768x25519-sha256` set. Document the proxy and SSH settings in `../packaging.md` or a new operator note. Status-table note: "X25519MLKEM768 at RPC proxies; mlkem768x25519-sha256 on hosts" (phase: infra).

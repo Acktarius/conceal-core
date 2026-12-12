@@ -1,9 +1,9 @@
 # Job 12 — P2-1a. Versioned suites and v3 transaction
 
-**Source:** docs/pq/roadmap.md § P2-1a. Confidence: 70. Fork: yes.
+**Source:** docs/pq/roadmap.md § P2-1a. Confidence: 70. Fork: yes. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
-Add `crypto_suite_id` in a v3 transaction header so a broken family can be retired by fork (CCX-PQ-002 §7.1.3; §8.1 says the block header carries it). The roadmap proposes a two-PR plan: the first PR adds version 3 and `crypto_suite_id` behind a PQ height, with no new cryptography and serialization round-trip tests; the second PR adds the variable-length witness. See DEC-PQ-0007. Citation (method only): arXiv 2606.07341 checks every migrated code fragment with a functional round-trip test; apply the same method here. The paper defines no wire format and is not a design source for `crypto_suite_id`.
+Add `crypto_suite_id` in a v3 transaction header so a broken family can be retired by fork (CCX-PQ-002 §7.1.3; §8.1 says the block header carries it). The roadmap proposes a two-PR plan: the first PR adds version 3 and `crypto_suite_id` behind a PQ height, with no new cryptography and serialization round-trip tests; the second PR adds the variable-length witness. See DEC-PQ-0007. Citation (method only): arXiv 2606.07341 checks every migrated code fragment with a functional round-trip test; apply the same method here. The paper defines no wire format and is not a design source for `crypto_suite_id`. Roadmap citation, carried over verbatim on 2026-12-12: **Citation (method only):** [arXiv 2606.07341](https://arxiv.org/html/2606.07341) checks every migrated code fragment with a functional round-trip test. Apply the same method here: land the version and serializer change with a serialization round-trip test. The paper defines no wire format and is not a design source for `crypto_suite_id`.
 
 ## Current state (Today)
 - Known pattern: `check_inputs_types_supported` gates `MultisignatureInput` on version 2.

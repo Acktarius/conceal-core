@@ -1,6 +1,6 @@
 # Job 07 — P1-1. STARK spend benchmark
 
-**Source:** docs/pq/roadmap.md § P1-1. Confidence: 40. Fork: no.
+**Source:** docs/pq/roadmap.md § P1-1. Confidence: 40. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Benchmark a STARK spend circuit on an existing audited stack (§10.1, §11) — roadmap lines 184–199. Proposed approach: a separate repository or `tools/` experiment that never links into `conceal-daemon`. Evaluate transparent FRI-based open-source provers (candidates: Winterfell, Plonky3, Stwo; licence, audit status and recursion support not verified here). Fixed-shape membership-plus-nullifier circuit. Publish raw numbers and scripts. Measure verifier time on a low-end node (FC2). Include recursion so P2-3 is not a surprise. Status-table note: "Outside `conceal-daemon`" (phase 1).

@@ -1,6 +1,6 @@
 # Job 20 — P2-2. Testnet
 
-**Source:** docs/pq/roadmap.md § P2-2. Confidence: 50. Fork: testnet.
+**Source:** docs/pq/roadmap.md § P2-2. Confidence: 50. Fork: testnet. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Stand up the testnet (§11 Phase 2). The proposed approach: reuse the existing testnet support — `--testnet`, `TESTNET_UPGRADE_HEIGHT_*`, and testnet DNS checkpoints — for a mixed-version run like the lite-block runs in DEC-0008 and DEC-0010, with scripted end-to-end tests including reorgs and the breaker. To reach 88: P2-1a to P2-1c at 88; seed nodes; a faucet; the scripts. Status-table note: after P2-1a to P2-1c.

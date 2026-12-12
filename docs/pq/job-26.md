@@ -1,6 +1,6 @@
 # Job 26 — P4-3. Wallet migration tooling
 
-**Source:** docs/pq/roadmap.md § P4-3. Confidence: 50. Fork: no.
+**Source:** docs/pq/roadmap.md § P4-3. Confidence: 50. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 The plan calls for scheduled batches with random delay, separate balances, and a sweep to a fresh seed (§8.3). The roadmap proposes implementing migration once in `WalletGreen` and exposing it through `walletd` RPC so external wallets reuse it. To reach 88 the job needs a list of wallets that must ship, a hardware-wallet plan (FC3), a batching policy, and a UX specification for FS22.

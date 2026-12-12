@@ -1,6 +1,6 @@
 # Job 23 — P3-2. Bug bounty
 
-**Source:** docs/pq/roadmap.md § P3-2. Confidence: 75. Fork: no.
+**Source:** docs/pq/roadmap.md § P3-2. Confidence: 75. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 The plan calls for a bug bounty (§11). The roadmap proposes starting on testnet with value caps (§10.1), with the scope and severity table recorded in `SECURITY.md`. To reach 88 the job needs funding, safe-harbour text, and a payout currency and terms.

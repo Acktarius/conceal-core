@@ -1,6 +1,6 @@
 # Job 22 — P3-1. External audit(s)
 
-**Source:** docs/pq/roadmap.md § P3-1. Confidence: 55. Fork: no.
+**Source:** docs/pq/roadmap.md § P3-1. Confidence: 55. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 The plan calls for at least two independent audits of the PQ work (§10.1, §11). The roadmap proposes auditing in slices as each lands — KEM combiner, wallet format, consensus verifier, circuit — with under-constraint tooling in CI. To reach 88 the job needs a budget, an auditor shortlist with circuit experience, and a frozen scope per slice.

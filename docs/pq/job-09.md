@@ -1,6 +1,6 @@
 # Job 09 — P1-3. Seed-proof cost
 
-**Source:** docs/pq/roadmap.md § P1-3. Confidence: 30. Fork: no.
+**Source:** docs/pq/roadmap.md § P1-3. Confidence: 30. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Build a hash-based ZK proof of the seed derivation "including one Ed25519 scalar multiplication" (CCX-PQ-002 §10.2). The roadmap notes the real statement is larger than §10.2 says, and proposes: write the full statement (public inputs, witness, constraints) as a short doc under `docs/pq/`, implement it in the P1-1 harness, and measure early. Treat it as a late-recovery path, not the main migration route.

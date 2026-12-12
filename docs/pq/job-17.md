@@ -1,6 +1,6 @@
 # Job 17 — P2-1f. Circuit breaker
 
-**Source:** docs/pq/roadmap.md § P2-1f. Confidence: 45. Fork: yes.
+**Source:** docs/pq/roadmap.md § P2-1f. Confidence: 45. Fork: yes. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Build a circuit breaker that stops a failing proof type, per FC12 "pause, roll back, pull the sunset forward" (§7.1.4). The proposed approach limits the breaker to "reject new transactions of suite N after height H", so it cannot move funds; the status table notes it is suite-scoped only. Simplest form: a release. If a no-release breaker is wanted, a threshold of ML-DSA-65 maintainer keys signs the message (OpenSSL 3.5 or later), with an expiry, delivered like checkpoints; P-384 only as a stopgap. To reach 88: a DEC choosing release-only, or naming key holders, threshold, scope, expiry, and node behaviour on an unsigned or conflicting message.

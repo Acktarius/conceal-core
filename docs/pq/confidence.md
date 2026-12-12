@@ -2,7 +2,9 @@
 
 What each job in [roadmap.md](roadmap.md) needs — information, code, tests, or background knowledge — to raise its confidence to the 88 bar. Companion to the roadmap: the roadmap holds the scores and the proposed shapes; this document holds the concrete asks per job, checked against the repository on `22815c8f`, the [final review](review-final.md), the [Proposed entries](DECISIONS.md), and external facts re-verified with web research on 2026-12-10 (see [Verification log](#verification-log)).
 
-Last updated: 2026-12-10, because the 25-job feasibility assessment was extended with per-job asks and external fact checks. No code changed. No confidence score changed.
+Last updated: 2026-12-12, because [roadmap.md](roadmap.md) became an orchestration index: scores and status stay there, while the proposed shapes and per-job sections moved to [job-01.md](job-01.md) … [job-27.md](job-27.md). A roadmap job section named here now resolves to that job's file. No ask or score changed.
+
+Earlier: 2026-12-10, because the 25-job feasibility assessment was extended with per-job asks and external fact checks. No code changed. No confidence score changed.
 
 ## How to read
 

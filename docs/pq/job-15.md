@@ -1,6 +1,6 @@
 # Job 15 — P2-1d. Keys from the same 25-word seed
 
-**Source:** docs/pq/roadmap.md § P2-1d. Confidence: 55. Fork: no.
+**Source:** docs/pq/roadmap.md § P2-1d. Confidence: 55. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Derive new keys from the same seed by domain-separated hash derivation; a fresh-seed sweep is recommended after migration (CCX-PQ-002 §7.1.7). The roadmap proposes fresh seed by default for PQ notes. Same-seed derivation only for the migration action: SHAKE256 with a fixed domain label, feeding the deterministic key generation of FIPS 203 and FIPS 204 from the pinned library.

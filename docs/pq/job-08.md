@@ -1,6 +1,6 @@
 # Job 08 — P1-2. Both amount modes
 
-**Source:** docs/pq/roadmap.md § P1-2. Confidence: 35. Fork: no.
+**Source:** docs/pq/roadmap.md § P1-2. Confidence: 35. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Benchmark public denominated and hidden amounts (CCX-PQ-002 §6.4, §11). The roadmap proposes using the same harness as P1-1 (STARK spend benchmark), starting with public mode first because it has a smaller circuit and matches today's public amounts and FS30. Hidden mode is built only if P0-4 shows thin denominations, or as a later suite. The job depends on P1-1 because proof sizes are unmeasured.

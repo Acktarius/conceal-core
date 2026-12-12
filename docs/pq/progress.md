@@ -1,6 +1,6 @@
 # PQ progress
 
-Dated status notes for the post-quantum track in [roadmap.md](roadmap.md). Append; do not rewrite history. Choices go in [DECISIONS.md](DECISIONS.md). Use the entry shape from [../progress.md](../progress.md): What changed / Checks / Live result (optional) / Next.
+The single chronological log of events for the post-quantum track in [roadmap.md](roadmap.md) (entry point: [README.md](README.md)). Dates are America/Toronto. Append; do not rewrite history. Choices go in [DECISIONS.md](DECISIONS.md). Use the entry shape from [../progress.md](../progress.md): What changed / Checks / Live result (optional) / Next.
 
 ## 2026-12-10 — Feasibility assessment of CCX-PQ-002
 
@@ -112,3 +112,97 @@ Branch `pq` at `2cbd81d4` (`origin/pq` after `git fetch origin pq`). That commit
 - Maintainers answer the open questions per job, starting with the DEC-PQ entries.
 - If a DEC on the Rust working assumption is wanted, it needs its own Proposed entry; none was added here.
 - P0-4 PR (unchanged, still first).
+
+## 2026-12-11 — Per-job files
+
+Commit `3e3d57d7` on `pq` (logged on 2026-12-12; dates in this log are America/Toronto).
+
+### What changed
+
+- Added [job-01.md](job-01.md) to [job-27.md](job-27.md), one per job in [roadmap.md](roadmap.md) order (job-01 is KX-1, job-27 is P5-1). Each holds the task, current state, how to reach 88, flags and constraints, open questions (the gap), status, and a Perplexity answer pass that marks each answer EXTERNAL-FACT, REQUIRES MAINTAINER DECISION or, in some files, INTERNAL.
+- No roadmap, decision, score or status change. No code change.
+
+### Checks
+
+- Not logged at the time. Re-checked on 2026-12-12 during the layout alignment below: every open question and "to reach 88" item in the roadmap appears verbatim in its job file.
+
+### Next
+
+- Maintainers answer the REQUIRES MAINTAINER DECISION items, starting with the DEC-PQ entries.
+
+## 2026-12-11 — PQ README
+
+Commit `240050cf` on `pq` (logged on 2026-12-12).
+
+### What changed
+
+- Added [README.md](README.md): which file is the source of truth, the role of each file, how a job flows, reading order, and how to read confidence and answers.
+- No plan, score, status or decision change.
+
+### Checks
+
+- Not logged at the time. A review on 2026-12-12 found it accurate against the tree, with three gaps: it did not describe the qwen4 pass (added the next day), this log had no entries for the job files or the README, and [roadmap.md](roadmap.md) did not link the job files. The layout alignment below closes all three.
+
+### Next
+
+- Superseded by the 2026-12-12 layout alignment below.
+
+## 2026-12-12 — CI trigger scope (`check.yml`)
+
+Commit `f69468ae` on `pq` (logged on 2026-12-12).
+
+### What changed
+
+- `.github/workflows/check.yml`: `push` and `pull_request` triggers limited to `master` and `development`. Push was `**`; pull_request had no branch filter. [../packaging.md](../packaging.md) carries the matching note.
+- Effect on this track: pushes to `pq` and pull requests into `pq` no longer run the build check.
+
+### Checks
+
+- Diff read on 2026-12-12. Remote branches `master`, `development` and `pq` exist.
+
+### Next
+
+- PQ code PRs into `pq` get no automatic build check. Run the build locally, or target a branch the check covers, until a maintainer decides otherwise.
+
+## 2026-12-12 — qwen4 verification pass
+
+Commit `12ac86ad` on `pq` (logged on 2026-12-12).
+
+### What changed
+
+- Every job file gained a "qwen4 pass — merged 2026-12-12" subsection inside its Answers section: an independent read-only check of the Perplexity answers and open questions, audited against Perplexity. Verdicts are AGREE, DISAGREE or UNVERIFIED with file:line citations, followed by items not verified and suggested corrections.
+- The Perplexity answers were preserved. The suggested corrections were **not applied**; they stay in the job files until a maintainer reconciles them. No roadmap, decision, confidence or score change.
+
+### Checks
+
+- Not logged at the time. Examples of open disagreements: the canonical HQC-128 ciphertext figure ([job-11.md](job-11.md): 4,433 bytes per the current specification, against the Perplexity pass's 4,497); "CCX-PQ-002 is not present in this repository" ([job-11.md](job-11.md), false); the DEC-0004 Rust-toolchain attribution ([job-07.md](job-07.md), transport-scoped); the Plonky3 audit statement in [job-14.md](job-14.md).
+
+### Next
+
+- A maintainer reconciles the suggested corrections job by job; until then the job text and the roadmap stay as they are.
+
+## 2026-12-12 — Layout and linking alignment
+
+Branch `cursor/pq-docs-layout-align-3bd9` off `pq` at `12ac86ad`. Documentation only.
+
+### What changed
+
+- Four-part layout: [README.md](README.md) is the entry point, [roadmap.md](roadmap.md) is orchestration, [job-01.md](job-01.md) to [job-27.md](job-27.md) are the per-job partition, and this file is the single chronological log.
+- [roadmap.md](roadmap.md): the per-job sections were condensed into a **Job index** with, for each of the 27 jobs, number (01 to 27), job ID, a link to `job-NN.md`, phase, status, confidence, fork, blockers and dependencies, and a link to this log. Added a phase overview, cross-cutting blockers and a DEC pointer table. Kept Sources, rules, library facts, order of work (now linking job files), code facts, flagged algorithms and Later. The ⬜/✅ column is superseded by the status words `not started` / `started` / `incomplete` / `done`; all 27 jobs are `not started`.
+- Job files: line 3 gained a navigation note linking [README.md](README.md), [roadmap.md](roadmap.md) and this log, and stating that cited roadmap and README line numbers refer to `12ac86ad`. No line was added, so `job-NN.md:N` citations in the qwen4 passes stay valid. The four roadmap arXiv citations were carried over verbatim into the Task sections of [job-12.md](job-12.md) (P2-1a), [job-13.md](job-13.md) (P2-1b), [job-16.md](job-16.md) (P2-1e) and [job-18.md](job-18.md) (P2-1g checkpoint-signature slice), with the HTML link [arXiv 2606.07341](https://arxiv.org/html/2606.07341); no other job cites it. Perplexity and qwen4 content untouched.
+- [README.md](README.md): four-part layout, the "let's work on job N" convention, status words, and a description of the qwen4 pass and its unapplied corrections.
+- [../README.md](../README.md): the PQ entry links this track's README as entry point and says 27 jobs.
+- [formulaes.md](formulaes.md) and [confidence.md](confidence.md): a last-updated note says roadmap job sections named there now resolve to the job files. No formula, ask or score changed.
+- No code, CMake, workflow, score, proposal, question or decision change. DEC-PQ-0001 … DEC-PQ-0007 stay Proposed.
+
+### Checks
+
+- Before removing each roadmap job section, a script compared it with its job file. All open questions, "to reach 88" items, Done-when lines, flags and working-assumption lines (Rust on P1-1, P2-1c, P2-3) are verbatim in the job files. The remaining differences are rewordings of the plan, today and proposed lines, each reviewed by hand. The four citations were the only content missing and were carried over.
+- Link check over [../README.md](../README.md), [README.md](README.md), [roadmap.md](roadmap.md) and the 27 job files: 294 relative links, all new ones resolve, and [roadmap.md](roadmap.md) links all 27 job files with matching number, ID and file. 11 broken links pre-date this change and were left alone: `releases/6.7.7.md` in [../README.md](../README.md) (never tracked on `pq`), and ten absolute machine paths (`/home/…/conceal-core/…`) in the qwen4 pass of [job-06.md](job-06.md), lines 45 to 48.
+- No build or tests: documentation only.
+
+### Next
+
+- Use the "let's work on job N" convention in [README.md](README.md).
+- P0-4 PR (unchanged, still first).
+- Maintainer reconciliation of the qwen4 suggested corrections.
