@@ -59,3 +59,38 @@ Confidence 30. The gap is the six open questions above (DEC acceptance, AEAD cho
    - A counter/message-index pattern is accepted for both schemes provided it cannot repeat under the same key; account for restarts, concurrent senders, and wraparound.
    - XChaCha20-Poly1305 (192-bit nonce): the draft specification permits secure random 192-bit nonces, estimating ~50% collision chance only near 2^96 messages under one key, with 2^80 messages as the ~2^-32 collision threshold; randomness does not remove the per-key uniqueness requirement in practice.
    - Citations: RFC 8439 (rfc-editor.org), draft-irtf-cfrg-xchacha, doc.libsodium.org AEAD pages.
+
+### qwen4 pass — merged 2026-12-12 (audited against Perplexity adversarially)
+
+The following qwen4 findings were merged after an adversarial Perplexity review of the key claims. Existing Perplexity-pass content above is preserved unchanged; corrections and qwen4 verdicts are recorded here.
+
+**1. DEC-PQ-0002/0003 acceptance — REQUIRES MAINTAINER DECISION: AGREE.** DEC-PQ-0002/0003 are both in status Proposed (DECISIONS.md:59, DECISIONS.md:107; roadmap.md:151-154). qwen4 confirmed acceptance is undecided and remains maintainer's call; internal governance, never web-answerable.
+
+**2. AEAD choice (XChaCha20-Poly1305 vs ChaCha20-Poly1305) — split; AGREE with corrections.** Choice maintainer / facts external.
+   - XChaCha20-Poly1305: 192-bit (24-byte) nonce; the draft (draft-irtf-cfrg-xchacha) permits **secure random nonces**, estimating ~50% collision near **2^96** messages and a **2^-32 collision threshold at 2^80** messages per key (draft-irtf-cfrg-xchacha/02, datatracker.ietf.org). It is an **expired Internet-Draft, never an RFC** (expired 2020-07-13; latest -03 archived, no intended RFC status). Random nonces do **not** waive the per-key uniqueness requirement in practice — the draft relies on collision probability, and the per-key uniqueness obligation still stands. It is **not** a built-in OpenSSL AEAD: the OpenSSL 3.5 `EVP_CIPHER-CHACHA` man page lists only **ChaCha20** and **ChaCha20-Poly1305** in the default provider (docs.openssl.org/3.0/man7/EVP_CIPHER-CHACHA).
+   - ChaCha20-Poly1305 (RFC 8439): 96-bit (12-byte) nonce; available in OpenSSL; RFC 8439 §2.3: nonce **MUST not be repeated for the same key**; §2.7: nonce **MUST be unique for each invocation under the same key and MUST NOT be randomly generated** (counters/LFSR accepted); §2.8: counter/LFSRs/encrypting counter acceptable; uniqueness explicitly called "the most important security consideration". No tension between §2.7 (rejects random nonces) and §2.8 (accepts unique schemes): §2.8 accepts pseudorandom-unique schemes, not random nonces.
+   - qwen4's claim "randomness does not remove the per-key uniqueness requirement" — softened: the draft explicitly allows random 192-bit nonces; the honest reading is that randomness lowers collision risk but does not remove the requirement, and a random-nonce scheme is not RFC-specified.
+
+**3. Extra tag number — REQUIRES MAINTAINER DECISION: AGREE.** Registry is internal (`src/CryptoNoteCore/TransactionExtra.h:21-26`; `TX_EXTRA_MESSAGE_TAG` 0x04 at :25; 0x00-0x05 all defined; no next-free tag recorded; switch has no default case at `TransactionExtra.cpp:42-112`). No external source can allocate a tag; qwen4's classification AGREE.
+
+**4. Combiner scope (ML-KEM alone vs full combiner) — REQUIRES MAINTAINER DECISION: AGREE.** Tied to DEC-PQ-0002/0003 (Q1) and the flags line (HQC and X25519 if the full combiner is used, roadmap.md:152). qwen4 AGREE.
+
+**5. Key-schedule context binding — split; AGREE with corrections.** Choice maintainer / published-construction fact external.
+   - **RFC 9180 (HPKE)** — AGREE on the mechanism, corrected on wording: key schedule computes `psk_id_hash` (labeled extract) and `info_hash` (labeled extract of the caller-supplied `info`); `key_schedule_context = concat(mode, psk_id_hash, info_hash)` — the PSK is mixed separately with `shared_secret` in the `secret` extraction, not part of `key_schedule_context`. The exact wording for `info` is **"Application-supplied information (optional; default value \"\")."** (rfc-editor.org/info/rfc9180). The caller must define and consistently encode what `info` represents; no auto sender/recipient binding — encoding is maintainer's choice.
+   - **RFC 5869 (HKDF)** — AGREE on wording: `info` is **"optional context and application specific information (can be a zero-length string)"** (rfc-editor.org/info/rfc5869). RFC 5869 defines the mechanism, not a standard field layout.
+   - AAD authenticated with ciphertext but does **not** enter the key schedule (RFC 9180) — AGREE.
+   - **Key commitment — DISAGREE on citation.** The Perplexity pass cited RFC 10032 as the "key commitment" reference, noting HKDF `info` as an alternative way to feed context into derivation. Perplexity confirms RFC 10032 is "The AEGIS Authenticated Encryption Algorithms" (informational RFC, Sept 2026, F. Denis & S. Lucas); it discusses key commitment in its security section (suggesting HKDF as one way to derive a key from associated data) but does **not** define key schedules for key transport. The citation must not be cited as a general key-schedule standard; key commitment should be presented as a separate property, with AEGIS as the cited discussion, or dropped.
+   - qwen4 confirms AAD does not enter the key schedule; AGREE.
+
+**6. Nonce rule — split; AGREE with corrections.** Standards fact external / adopted rule maintainer.
+   - RFC 8439: nonce must be unique for each invocation under the same key; **MUST NOT be randomly generated**; counters/LFSRs/encrypting counter accepted; multiple senders sharing a key must partition the nonce space (distinct prefix per sender, counter in remaining bits). AGREE.
+   - Counter/message-index pattern accepted for both schemes provided it cannot repeat under the same key; account for restarts, concurrent senders, wraparound — AGREE.
+   - XChaCha20-Poly1305: draft permits secure random 192-bit nonces with ~50% collision near 2^96 messages and 2^-32 at 2^80; randomness does not remove the per-key uniqueness requirement in practice — AGREE, softened per Q2 above.
+   - Adoption rule (which rule the envelope adopts) — REQUIRES MAINTAINER DECISION; qwen4 AGREE.
+
+**Items not verified / still open:**
+- RFC 9180/5869 field definitions — verified against Perplexity (wording confirmed).
+- AEGIS RFC 10032 — citation softened (see Q5 correction).
+- The next free extra tag number — REQUIRES MAINTAINER DECISION (registry internal).
+- Combiner scope, DEC acceptance, AEAD choice, nonce-rule adoption — all REQUIRES MAINTAINER DECISION (internal).
+- Nonce rule adoption — REQUIRES MAINTAINER DECISION.
