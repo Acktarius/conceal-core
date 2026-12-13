@@ -100,3 +100,22 @@ Q1 (library choice / ABI shape / FFI owner), Q2 (audit plan), Q3 (FC2 budget), Q
 2. job-14.md:48 — correct the DEC-0004 attribution to transport-scoped (docs/DECISIONS.md:391-463; quiche-specific note at :447; quic-transport-evaluation.md:152; formulaes.md:451); the same error appears at roadmap.md:187 and job-07.md:9 — flag rather than edit.
 3. job-14.md — add a note that the stable Rust working assumption is recorded as Proposed-but-not-accepted (roadmap.md:190; formulaes.md:452), not DEC-accepted.
 4. job-14.md — note the `starkware-libs/proving` migration (job-07.md:76) is not recorded in job-14's Stwo context.
+
+## Maintainer decisions (cross-reference from Job 07 Q1–Q3)
+
+Recorded 2026-12-12 (America/Toronto). Existing Perplexity and qwen4 passes above are preserved verbatim; confidence remains 20, Job 14 remains `not started`, and DEC-PQ-0001..0007 in [DECISIONS.md](DECISIONS.md) remain Proposed.
+
+- **Q4 (Nullifier and membership relations) — answered by [job-07.md](job-07.md) Q3** (maintainer-selected for `P1-1`, pending accepted DEC; formulas collected in [formulaes.md](formulaes.md)):
+  - **Commitment:** `cm = H(dom_cm || pk_spend || rho || denom)` with `pk_spend = H(dom_pk || sk)`, `rho` derived deterministically from wallet/ephemeral seed and tx output index (not an RNG), no separate blinding factor for public denominations ([DEC-PQ-0001](DECISIONS.md) Proposed), and fixed constant domain tags (`dom_cm`, `dom_pk`, `dom_nf`) that include `crypto_suite_id`.
+  - **Nullifier:** `nf = H(dom_nf || sk || cm || leaf_index)`. Binding `leaf_index` imposes a consensus/storage invariant directly tied to `P2-1c` reorg tests: **the note tree never reuses a leaf index, and reorgs must reproduce the exact leaf order.**
+  - **Public inputs & tx binding:** `(root, nf, denom, tx_binding_hash)`, where `tx_binding_hash` is mandatory and covers outputs, fee, tx version, `crypto_suite_id`, and all sibling input nullifiers (canonical platform-independent byte encoding to be pinned in the DEC). A **tree-root validity window policy** (which recent roots nodes accept across reorgs) is a required DEC item.
+  - **Tree shape & granularity:** Binary note tree to start (arity 4 benchmarked as alternative; final fixed depth per denomination deferred until `P0-4` in [job-06.md](job-06.md) measures chain counts); one proof per input for the first suite (with per-input proof size vs. `CRYPTONOTE_MAX_TX_SIZE_LIMIT = 99,400` B / `CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE = 100,000` B determining whether aggregation in `P2-3` / [job-21.md](job-21.md) is required).
+- **Q1 / Q2 / Q7 — Plonky3 stack selection and verifier-panic constraint (from [job-07.md](job-07.md) Q1):**
+  - Maintainer stack choice is **Plonky3** (dual MIT/Apache-2.0, compatible with [DEC-PQ-0005](DECISIONS.md) Proposed); Least Authority's 2024 audit predates recursion and `plonky3-recursion` remains unaudited.
+  - Upstream `Plonky3/Plonky3` README (`Known issues`, verified at `0d803737`, tracing to Least Authority Issues D, E, F and Suggestion 1, Partially Resolved via PR #387) states that **the verifier may panic on certain malformed proofs** and instructs integrators accepting untrusted proofs to wrap `verify` in `catch_unwind`.
+  - **Q1 (C ABI / FFI):** the narrow C ABI boundary must wrap verification in `catch_unwind` and map any caught panic to a deterministic proof-rejection error code (never unwinding across FFI).
+  - **Q2 (Audit plan):** malformed-proof verifier panics must be scoped as both **consensus** and **DoS** risks in the audit plan, alongside any custom Poseidon2 AIR and recursive verifier (`plonky3-recursion`).
+  - **Q7 (Linking model / licence):** the panic/DoS surface informs the still-open choice between in-process verification (with `catch_unwind` and `panic = "unwind"`) and out-of-process verifier isolation; dependency-tree licence verification under [DEC-PQ-0005](DECISIONS.md) remains open.
+- **Still open in Job 14:** Q1 (exact C ABI shape and FFI owner), Q2 (audit plan), Q3 (per-block FC2 verifier budget), Q6 (DEC accepting Rust and toolchain pinning), Q7 (in-process vs. out-of-process linking and dependency-tree licence audit).
+
+Last updated: 2026-12-12, because Q4 was cross-referenced to the maintainer's Job 07 Q3 spend statement and the Plonky3 verifier-panic constraint (`catch_unwind`, consensus/DoS audit risk) was recorded for Q1, Q2 and Q7. Existing Perplexity/qwen4 passes, confidence score (20), job status (`not started`), and DEC-PQ-0001..0007 (Proposed) are unchanged.

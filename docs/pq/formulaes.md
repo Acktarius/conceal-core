@@ -1,6 +1,8 @@
 # PQ formulas per job
 
-Last updated: 2026-12-12, because [roadmap.md](roadmap.md) became an orchestration index: its per-job sections moved to [job-01.md](job-01.md) … [job-27.md](job-27.md). A roadmap job section named in this file now resolves to that job's file (job number in the roadmap's Job index); the text is unchanged. No formula changed.
+Last updated: 2026-12-12 (Job 07 Q1–Q3), because maintainer selections for `P1-1` (pending accepted DEC) and verified codebase/upstream facts were recorded in `P1-1`: exact Q3 spend statement formulas (`cm`, `pk_spend`, `nf`, `(root, nf, denom, tx_binding_hash)`), three hash roles (a/b/c), digest width (9 × 31-bit or 4 × 64-bit), `cn_fast_hash` vs. Plonky3 Keccak anchors, Plonky3 challenger / DSFS typed transcript verification, crate deprecation status, verifier-panic `catch_unwind` constraint, Least Authority 31 July / 7 November 2024 audit scope, and verified `CryptoNoteConfig.h` size-cap anchors ([job-07.md](job-07.md), [job-14.md](job-14.md), [progress.md](progress.md)). No confidence score changed; DEC-PQ-0001..0007 stay Proposed.
+
+Earlier: 2026-12-12, because [roadmap.md](roadmap.md) became an orchestration index: its per-job sections moved to [job-01.md](job-01.md) … [job-27.md](job-27.md). A roadmap job section named in this file now resolves to that job's file (job number in the roadmap's Job index); the text is unchanged. No formula changed.
 
 Earlier: 2026-12-11, because every anchor was re-verified on `pq` at `2cbd81d4` and the wrong ones were fixed: `TRANSACTION_VERSION_1/2` at `CryptoNoteConfig.h:162-163` (not 164-165); the ring-size check at `Blockchain.cpp:2360` (not 2403) inside `Blockchain::checkTransactionInputs`; `WalletGreen` writes `WalletSerializerV2::SERIALIZATION_VERSION = 6` (5 is the V1 load-path constant) and `walletd` has no container of its own; `check_inputs_types_supported` takes no height; Base58 encodes 8-byte blocks to 11 characters (P1-4 length recomputed); the arXiv method citation removed from P0-1 (it belongs only on P2-1a, P2-1b, P2-1e and the P2-1g checkpoint-signature slice); `roadmap.md:N` citations replaced by roadmap section names so they survive roadmap edits; `review-final.md` (now committed) anchors checked. The C++11-vs-Rust section records the Rust working assumption (not a decision). No formula outcome, score or decision changed. See [Re-verification 2026-12-11](#re-verification-2026-12-11-on-2cbd81d4).
 
@@ -116,21 +118,49 @@ supply check = legacy_total + pool_total = supply
 
 No STARK, FRI, Merkle tree or algebraic hash code in the tree; the benchmark lives outside `conceal-daemon` `[repo: roadmap.md, P1-1]`.
 
-**Statement shape (fixed-shape membership-plus-nullifier circuit).** Membership over a per-denomination note tree plus a nullifier; public sum check. First-suite proposal: public denominated amounts, one tree per denomination (or group), public sum check `[repo: 02_CCX-PQ-002 plan doc:204, 245]`.
+**Statement shape (maintainer-selected for `P1-1` on 2026-12-12, pending accepted DEC; [job-07.md](job-07.md) Q3, also answers [job-14.md](job-14.md) Q4).** Fixed-shape membership-plus-nullifier circuit over per-denomination note trees with public denominated amounts ([DEC-PQ-0001](DECISIONS.md) Proposed) and public sum check `[repo: 02_CCX-PQ-002 plan doc:204, 245]`:
 
-**Stack facts (all `[verified 2026-12-10]`, cross-referenced to confidence.md log item 3):**
+```
+Keys & commitment:
+  pk_spend = H(dom_pk ‖ sk)
+  cm       = H(dom_cm ‖ pk_spend ‖ rho ‖ denom)
+
+Nullifier:
+  nf       = H(dom_nf ‖ sk ‖ cm ‖ leaf_index)
+
+Public inputs:
+  (root, nf, denom, tx_binding_hash)
+```
+
+- **Domain tags & note uniqueness:** `dom_cm`, `dom_pk`, `dom_nf` are fixed constants that include `crypto_suite_id` to prevent cross-suite replay. `rho` is unique per note, derived deterministically from wallet/ephemeral seed and transaction output index (not an RNG); no separate blinding factor for public denominations.
+- **Leaf-index invariant:** Binding `leaf_index` in `nf` removes reliance on `rho` uniqueness; the note tree must never reuse a leaf index, and reorgs must reproduce the exact leaf order (ties directly to `P2-1c` reorg tests in [job-14.md](job-14.md)).
+- **Transaction binding & root window:** `tx_binding_hash` is mandatory to stop mempool malleability and proof splicing; it covers outputs, fee, tx version, `crypto_suite_id`, and all sibling input nullifiers (canonical platform-independent byte encoding pinned in the DEC). A tree-root validity window policy (which recent roots nodes accept across reorgs) is a required DEC item.
+- **Tree shape & granularity:** Start with a **binary** tree (fixed depth per denomination) and benchmark **arity 4** as the alternative; fix final depth only after `P0-4` ([job-06.md](job-06.md)) provides real per-denomination chain counts. One proof per input for the first suite (fixed-shape circuit, simple verifier).
+- **Headline size target against consensus caps (verified on `origin/pq`):** Measure per-input proof size against `CRYPTONOTE_MAX_TX_SIZE_LIMIT = 99,400` B (`CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE - CRYPTONOTE_COINBASE_BLOB_RESERVED_SIZE` = `100,000 - 600` B) and `CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE = 100,000` B `[repo: src/CryptoNoteConfig.h:38, 39, 95]` to decide whether per-input fits or aggregation (`P2-3`, [job-21.md](job-21.md)) is required.
+
+**Maintainer stack & three hash roles (selected for `P1-1` on 2026-12-12, pending accepted DEC; [job-07.md](job-07.md) Q1–Q2):**
+
+- **Stack:** **Plonky3** (dual MIT/Apache-2.0, compatible with [DEC-PQ-0005](DECISIONS.md) Proposed). Explicit `P1-1` benchmark comparison: custom audited Poseidon2 AIR over `p3-poseidon2` parameters (with byte-for-byte KATs against `p3-poseidon2`) vs. a maintained conventional AIR (`p3-keccak-air`, `p3-blake3-air`, or `p3-sha256-air`, none deprecated at top level). Verifier may panic on malformed proofs (`Plonky3/Plonky3` README `Known issues`, verified at `0d803737`): wrap C ABI boundary in `catch_unwind` and treat panics as both consensus and DoS risks.
+- **Role (a) — Note tree, commitment, nullifier (in-circuit for leaf and recursion):** Poseidon2 (one gadget covering all three); **Keccak-256** as primary conventional baseline; **BLAKE3** as secondary data point (Plonky3 small-leaf BLAKE3 tuning is still unchecked in upstream README).
+- **Role (b) — FRI/PCS Merkle hash (out-of-circuit leaf, in-circuit recursion):** Benchmark conventional (`keccak-f`) vs. Poseidon2 (`poseidon-2`).
+- **Role (c) — Fiat–Shamir challenger (out-of-circuit leaf, in-circuit recursion):** Benchmark conventional vs. Poseidon2 so `P1-1` numbers decide between a two-channel plan and a single Poseidon2 transcript for `P2-3`. Upstream `StarkConfig::new(pcs, challenger)` (`uni-stark/src/config.rs`) decouples role (c) from role (b) independently of the CLI `--merkle-hash` preset (`DuplexChallenger` vs. `SerializingChallenger32`/`64` over `HashChallenger` with `Keccak256Hash`/`Sha256`/`Blake3`); `p3-challenger::fs` provides an IETF-draft (`draft-irtf-cfrg-fiat-shamir`) typed Fiat–Shamir transcript layer (`DomainSeparator<U>` over byte or prime-field sponges, wired into `uni-stark/src/transcript.rs` and sibling STARK/PCS modules).
+- **Digest width:** `9 × 31-bit` field elements (279 bits) or `4 × 64-bit` Goldilocks elements (256 bits) to clear 256 bits (`8 × 31-bit = 248 bits` is under 256). The BHT quantum collision bound is a theoretical bound only, not the design target.
+- **`cn_fast_hash` vs. Plonky3 Keccak:** `cn_fast_hash` uses CryptoNote's original pre-NIST Keccak-256 (`0x01` padding, 136-byte rate, 24 rounds, 32-byte digest) `[repo: src/crypto/hash-ops.h:50-56; src/crypto/hash.c:19-27; src/crypto/keccak.c:78-118; src/crypto/keccak.h:11]`; it must **not** be assumed to interoperate with NIST SHA3-256 (`0x06` padding) or Plonky3's padding-free `KeccakF` Merkle sponge / `p3-keccak-air`.
+- **Crate status (`Plonky3/Plonky3` at `0d803737`):** `p3-poseidon2` (native), `p3-keccak-air`, `p3-blake3-air`, `p3-sha256-air` are active; `p3-poseidon2-air` (plus `p3-poseidon1-air`, `p3-monolith`, `p3-monolith-air`, `p3-rescue`, `p3-bn254`) is deprecated starting with v0.9.0 with no removal version scheduled.
+
+**Stack facts (all `[verified 2026-12-10]`, cross-referenced to confidence.md log item 3; Plonky3 audit PDFs re-verified 2026-12-12):**
 
 | Stack | Licence | Audit | Notes |
 | --- | --- | --- | --- |
 | Winterfell | MIT | unaudited research software | — |
-| Plonky3 | dual Apache-2.0/MIT | Least Authority audit; final report updated 2024-11-07 | Keccak AIR reviewed, no issues found, but no native KAT test; separate `plonky3-recursion` project (Apache-2.0/MIT) whose README says it "hasn't been audited yet" |
+| Plonky3 | dual Apache-2.0/MIT | Least Authority audit (in-repo `audits/` PDF dated 2024-07-31, 6 issues A–F; website PDF updated 2024-11-07, 7 issues A–G adding Issue G duplex-challenger capacity exposure, PR #532; audited revisions `2edbd19b` / `7bb6db50`, predating recursion) | Keccak AIR reviewed against native implementation with no issues found (Polygon fixed a missing input constraint during review; no native KAT test at audit time); Issues B/D/E/F partially resolved (verifier panic warning in README); separate `plonky3-recursion` project (Apache-2.0/MIT) whose README says it "hasn't been audited yet" |
 | Stwo | Apache-2.0 | audit status not established | Keccak-256 as the Fiat–Shamir channel |
 
 All three are Rust with **no verified C API**, so an FFI boundary must be written either way; no comparable published membership-circuit benchmarks exist `[confidence.md:55, 139, 375]`.
 
 **In-circuit hash cost figures (cite as reported, configuration-specific, not measured here):** Plonky3 ~265 ms proof for 1,365 Keccak-f permutations, ~1,861 KiB proof, one AWS configuration; Binius64 reports ~112–142 ms multithreaded on listed machines `[verified 2026-12-10; confidence.md log item 4]`.
 
-**TODO.** Stack DEC (named library, licence, audit report); in-circuit hash and its status; named reference hardware (desktop and mobile); measured proof size, prover time, verifier time, memory on low-end nodes (FC2); recursion included so P2-3 is not a surprise; fallback if the Phase 1 research gate slips. No audited PQ privacy scheme exists `[repo: roadmap.md, P1-1]`.
+**TODO.** Accepted stack/statement/root-window DECs; named reference hardware (desktop and mobile, Q4); measured proof size, prover time, verifier time, memory on low-end nodes (FC2); recursion included so P2-3 is not a surprise; fallback if the Phase 1 research gate slips (Q5); repo location (Q6); Rust DEC (Q7); narrow C ABI shape with `catch_unwind` (Q8). No audited PQ privacy scheme exists `[repo: roadmap.md, P1-1]`.
 
 ## P1-2. Both amount modes — 35
 
@@ -539,5 +569,6 @@ Anchors re-checked and unchanged: `CryptoNoteConfig.h:22, 38, 39, 50, 51, 65, 95
 
 ### Documentation impact (per AGENTS.md)
 
+- 2026-12-12 (Job 07 Q1–Q3): `P1-1` updated with maintainer-selected statement formulas, three hash roles, digest width, `cn_fast_hash` vs. Plonky3 Keccak anchors, Plonky3 challenger / DSFS typed transcript details, crate deprecation status, verifier-panic `catch_unwind` constraint, Least Authority PDF verification, and `CryptoNoteConfig.h` size-cap anchors. Matching sections added to [job-07.md](job-07.md), [job-14.md](job-14.md), and [progress.md](progress.md). No code, CMake, workflow, score, or DEC status changed; DEC-PQ-0001..0007 remain Proposed.
 - 2026-12-11: this file corrected as above. [roadmap.md](roadmap.md) gained per-job open questions and the Rust working assumption on P1-1, P2-1c and P2-3; [progress.md](progress.md) has a dated entry. No code, config, consensus or default changed. No score changed. DEC-PQ-0001 … DEC-PQ-0007 stay Proposed.
 - 2026-12-10 (original): new file `docs/pq/formulaes.md`. roadmap.md, DECISIONS.md, confidence.md, progress.md and review-final.md were reviewed and unchanged at the time. No confidence score changed; no decision status changed.

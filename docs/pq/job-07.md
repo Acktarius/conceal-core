@@ -126,3 +126,71 @@ Stack choice (Q1), statement definition (Q3), reference devices (Q4), fallback (
 7. job-14:38 — correct "no established core audit" for Plonky3.
 8. Q5 answer — record the gate identity (Zcash Epoch, plan doc :319/:354), review-final.md:173's recommendation, and review-ink-2's "Unverified" timeline as decision inputs.
 9. Apply the INTERNAL marking convention (docs/pq/README.md:31) to verifiable premises.
+
+## Maintainer decisions (Q1–Q3)
+
+Recorded 2026-12-12 (America/Toronto). Maintainer selections for `P1-1` (pending accepted `DEC-PQ-*` entries in [DECISIONS.md](DECISIONS.md); DEC-PQ-0001..0007 remain Proposed, confidence remains 40, Job 07 remains `not started`). Existing Perplexity and qwen4 passes above are preserved verbatim. Open questions Q4–Q8 remain unanswered and still require maintainer decisions.
+
+### Q1 — Stack
+
+- **Maintainer choice:** **Plonky3** (dual MIT/Apache-2.0, compatible with [DEC-PQ-0005](DECISIONS.md) Proposed).
+- **Audit scope and recursion gap:** Least Authority's audit predates recursion; `plonky3-recursion` remains unaudited.
+- **Explicit `P1-1` comparison outcome:** Benchmark and compare:
+  1. Writing and auditing our own Poseidon2 AIR over `p3-poseidon2` parameters (with byte-for-byte KATs against `p3-poseidon2`), versus
+  2. Using a maintained conventional in-circuit AIR (`p3-keccak-air`, `p3-blake3-air`, or `p3-sha256-air`, none of which are deprecated at top level).
+- **Verifier panic risk (`catch_unwind`):** Plonky3's verifier may panic on certain malformed proofs. Wrap the C ABI boundary in `catch_unwind` so Rust panics never unwind across FFI or crash `conceal-daemon`, and treat malformed-proof panics as both **consensus** and **DoS** risks in the audit scope (carries into Q8 here and Q1/Q2/Q7 of [job-14.md](job-14.md)).
+
+### Q2 — In-circuit hash and Fiat–Shamir channel (three hash roles)
+
+- **(a) Note tree, commitment, nullifier (in-circuit for leaf and recursion):** **Poseidon2** (one gadget covering all three), with **Keccak-256** as the primary conventional baseline and **BLAKE3** as a secondary data point (noting Plonky3's unfinished small-leaf BLAKE3 tuning).
+- **(b) FRI/PCS Merkle hash (out-of-circuit leaf, in-circuit recursion):** Benchmark conventional (`keccak-f`) vs. Poseidon2 (`poseidon-2`).
+- **(c) Fiat–Shamir challenger (out-of-circuit leaf, in-circuit recursion):** Benchmark conventional vs. Poseidon2 so `P1-1` numbers decide between a two-channel plan and a single Poseidon2 transcript for `P2-3` ([job-21.md](job-21.md)).
+  - **Plonky3 challenger configuration (verified):** At the library level, `StarkConfig<Pcs, Challenge, Challenger>::new(pcs, challenger)` (`uni-stark/src/config.rs`) decouples the PCS / Merkle MMCS (role b) from the Fiat–Shamir challenger (role c) as independent type parameters. Plonky3 provides permutation-based `DuplexChallenger` (e.g., Poseidon2) and conventional byte-hash `SerializingChallenger32`/`SerializingChallenger64` over `HashChallenger<u8, H, 32>` (`Keccak256Hash`, `Sha256`, `Blake3`; tested in `challenger/src/serializing_challenger.rs`). Note that the stock CLI example (`examples/examples/prove_prime_field_31.rs` via `examples/src/proofs.rs` and `examples/src/types.rs`) exposes only `--merkle-hash` (`keccak-f` / `poseidon-2`) and bundles the matching challenger in its helper configs; the `P1-1` benchmark harness instantiates `StarkConfig::new(pcs, challenger)` directly to cross-pair roles (b) and (c).
+  - **Typed Fiat–Shamir transcript layer (verified):** `p3-challenger::fs` (`challenger/src/fs/mod.rs`, `challenger/src/fs/domain_separator.rs`) implements a Spongefish-style typed Fiat–Shamir transcript layer referencing the IETF draft (`draft-irtf-cfrg-fiat-shamir`) and `arkworks-rs/spongefish`. `DomainSeparator<U>` binds a 64-byte `protocol_id` (`[version | name | zero padding | name_len]`), a 32-byte `pattern_hash` of the declared `InteractionPattern`, length-prefixed `instance_label` chunks, and a `0x80` terminator tag over either byte sponges (`u8`) or prime-field sponges (`FieldUnit<F>`). It is already integrated across Plonky3's STARK/PCS transcript modules (`uni-stark/src/transcript.rs`, `batch-stark/src/transcript.rs`, `fri/src/transcript.rs`, `circle/src/transcript.rs`, `multi-stark/src/transcript.rs`, `stir/`, `whir/`). Remaining caller-side obligations (such as absorbing commitments before opening and enforcing digest width ≥ 2 × security bits) are tracked in upstream `docs/caller-obligations.md`.
+- **Digest width:** **9 × 31-bit field elements (279 bits)** or **4 × 64-bit Goldilocks elements (256 bits)** to clear 256 bits (`8 × 31-bit = 248 bits` is under 256). The BHT quantum collision bound is recorded as a theoretical bound only, not the design target.
+- **CryptoNote Keccak distinction:** `cn_fast_hash` uses CryptoNote's original pre-NIST Keccak-256 parameters (`0x01` padding, 136-byte rate, 24 rounds, 32-byte digest) and must **not** be assumed to interoperate with Plonky3 Keccak-f / Keccak-256 (see verified code and upstream details below).
+- **Deprecated vs. active crates:** `p3-poseidon2` (native permutation) is **not** deprecated. `p3-poseidon2-air` — together with `p3-poseidon1-air`, `p3-monolith`, `p3-monolith-air`, `p3-rescue`, and `p3-bn254` — is deprecated starting with v0.9.0, with no removal version scheduled.
+
+### Q3 — Exact spend statement (also answers Job 14 Q4)
+
+Cross-referenced in [job-14.md](job-14.md) (Q4) and collected in [formulaes.md](formulaes.md) (`P1-1`):
+
+- **Note commitment:** `cm = H(dom_cm || pk_spend || rho || denom)` with `pk_spend = H(dom_pk || sk)`.
+  - `rho` must be unique per note, derived deterministically from the wallet/ephemeral seed and transaction output index (not an RNG).
+  - No separate blinding factor for public denominations ([DEC-PQ-0001](DECISIONS.md) Proposed).
+  - Fixed constant domain tags (`dom_cm`, `dom_pk`, `dom_nf`) that include `crypto_suite_id` to prevent cross-suite replay.
+- **Nullifier:** `nf = H(dom_nf || sk || cm || leaf_index)`.
+  - Binding `leaf_index` removes reliance on `rho` uniqueness.
+  - **Invariant:** the note tree never reuses a leaf index, and reorgs must reproduce the exact leaf order (ties directly to `P2-1c` reorg tests in [job-14.md](job-14.md)).
+- **Tree shape:** Start with a **binary** tree (fixed depth per denomination) and benchmark **arity 4** as the alternative. Fix final depth only after `P0-4` ([job-06.md](job-06.md)) provides real per-denomination chain counts (thin denominations are also an anonymity concern).
+- **Public inputs and transaction binding:** `(root, nf, denom, tx_binding_hash)`.
+  - Binding `tx_binding_hash` is mandatory to stop mempool malleability and proof splicing: it covers outputs, fee, tx version, `crypto_suite_id`, and all sibling input nullifiers (with canonical platform-independent byte encoding pinned in the DEC).
+  - **Required DEC item:** tree-root validity window policy (which recent roots nodes accept across reorgs).
+- **Proof granularity:** One proof per input for the first suite (fixed-shape circuit, simple verifier). Record per-input proof size in `P1-1` as a headline number against the verified transaction size cap (`CRYPTONOTE_MAX_TX_SIZE_LIMIT = 99,400` B) and full-reward zone (`CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE = 100,000` B) to determine whether per-input fits or aggregation (`P2-3`, [job-21.md](job-21.md)) is required.
+
+### Verified codebase and upstream facts (2026-12-12)
+
+All items below were verified directly against `origin/pq` and upstream `Plonky3/Plonky3` (`main` at commit `0d803737b681774186cd283b1fd2d8e493655c82`, workspace `Cargo.toml` version `0.8.0`) plus Least Authority's published PDF; no egress blocks occurred.
+
+1. **Consensus size caps on `origin/pq` (`src/CryptoNoteConfig.h`):**
+   - `src/CryptoNoteConfig.h:38`: `CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE = 100000` (100,000 B).
+   - `src/CryptoNoteConfig.h:39`: `CRYPTONOTE_COINBASE_BLOB_RESERVED_SIZE = 600` (600 B).
+   - `src/CryptoNoteConfig.h:95`: `CRYPTONOTE_MAX_TX_SIZE_LIMIT = CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE - CRYPTONOTE_COINBASE_BLOB_RESERVED_SIZE` (= 99,400 B).
+2. **`cn_fast_hash` vs. NIST SHA-3 / Plonky3 Keccak:**
+   - `src/crypto/hash-ops.h:38-43, 50-56`: `union hash_state` (200 B / 25 × `uint64_t`), `HASH_SIZE = 32`, `HASH_DATA_AREA = 136`, `cn_fast_hash` declaration.
+   - `src/crypto/hash.c:19-27`: `cn_fast_hash` calls `hash_process(&state, data, length)` → `keccak1600(buf, (int)count, (uint8_t*)state)` and copies 32 bytes (`HASH_SIZE`).
+   - `src/crypto/keccak.c:78-118` and `src/crypto/keccak.h:11`: `keccak1600` calls `keccak(in, inlen, md, sizeof(state_t))` (200 B); rate `rsiz = HASH_DATA_AREA = 136` bytes (`rsizw = 17` words, 512-bit capacity, `:86-89`); original pre-NIST Keccak-256 3rd-round submission padding `temp[inlen++] = 1;` (`0x01`, `:101`) and `temp[rsiz - 1] |= 0x80;` (`:103`), with `KECCAK_ROUNDS = 24` (`keccak.h:11`).
+   - Upstream `Plonky3/Plonky3` (`keccak/src/lib.rs`) separates three primitives: `KeccakF` (raw 25 × `u64` / 200 B permutation used inside `PaddingFreeSponge<KeccakF, 25, 17, 4>` with no padding byte for `--merkle-hash keccak-f`), `Keccak256Hash` (`0x01` padding via `tiny_keccak::Keccak::v256()`), and `Sha3_256Hash` (NIST FIPS 202 `0x06` padding via `tiny_keccak::Sha3::v256()`); `p3-keccak-air` arithmetizes the raw 24-round `Keccak-f` permutation. `cn_fast_hash` therefore differs from NIST SHA3-256 (`0x06`), from Plonky3's padding-free `KeccakF` Merkle sponge, and from raw `p3-keccak-air` — do not assume interoperability without explicit sponge/padding alignment and KATs.
+3. **Least Authority Plonky3 audit PDFs (scope, dates, `keccak-air`):**
+   - **Two published editions:** `Plonky3/Plonky3/audits/Least Authority- Polygon Plonky3 Updated Final Audit Report.pdf` is the **31 July 2024** edition (6 issues A–F, 6 suggestions 1–6). Least Authority's website (`leastauthority.com/wp-content/uploads/2024/11/Updated_071124_Polygon_Plonky3_Final_Audit_Report.pdf`, linked from `leastauthority.com/blog/audit-of-plonky3/`) is the **7 November 2024** edition (7 issues A–G, 6 suggestions 1–6), which adds **Issue G: Exposed Capacity in the Challenger Sponge Undermines Collision and Preimage Resistance** (`challenger/src/duplex_challenger.rs#L50`, Resolved in PR #532).
+   - **Exact dates (7 Nov 2024 PDF):** Initial Code Review March 25 – May 9, 2024; Initial Audit Report May 14, 2024; Verification Review June 21, 2024; Final Audit Report June 25, 2024; Updated Final Audit Reports July 12, July 18, July 31, and November 7, 2024.
+   - **Revisions & scope:** Initial commit `2edbd19b0482decf20443e90c78f375672da8241`, verification commit `7bb6db50594e159010f11c97d110aa3ee121069b` (current `main` `0d803737` is far newer). Audited non-hiding STARK toolkit (`field`, `symmetric`, `keccak-air`, `matrix`, `commit`, `merkle-tree`, `mds`, `dft`, `interpolation`, `uni-stark`, `fri`, `challenger`, `air`, incomplete `circle`). Excluded `/brakedown`, `/code`, `/lde`, `/reed-solomon`, dependencies, and third-party code. Explicitly recommends a comprehensive follow-up audit after adding a recursive layer, hiding property (ZK), and completing `circle-FRI` (p. 6). Disclaimer: *"This audit makes no statements or warranties and is for discussion purposes only."*
+   - **`keccak-air` finding (p. 4–5 of both PDFs):** Least Authority compared the Keccak constraint system against a native implementation and checked power-of-two trace padding: *"We could not identify any issues. During our review, the Polygon team identified a missing constraint on the input data (see the fix in this PR). We found that there is no test that checks Keccak Air's output against a native implementation."* (Note: `keccak-air/examples` was also cited under Issue B for incomplete Fiat–Shamir initialization.)
+   - **Issue status summary (7 Nov 2024 edition):** Resolved: Issues A, C (PR #393), G (PR #532), Suggestion 3. Partially Resolved: Issue B (Fiat–Shamir initialization), Issues D, E, F and Suggestion 1 (verifier input/boundary checks and Rust `assert!` panics, PR #387), Suggestions 4, 5. Unresolved: Suggestions 2, 6.
+4. **Upstream crate statuses and README panic warning (`Plonky3/Plonky3` `0d803737`):**
+   - `p3-poseidon2`: **active (not deprecated)** (`poseidon2/Cargo.toml`, `poseidon2/src/lib.rs`).
+   - `p3-poseidon2-air`: **deprecated since 0.9.0** (`poseidon2-air/Cargo.toml`, `#![deprecated(since = "0.9.0", ...)]` in `poseidon2-air/src/lib.rs`), along with `p3-bn254`, `p3-monolith`, `p3-monolith-air`, `p3-poseidon1-air`, `p3-rescue`; README: *"Avoid using these crates in new projects. A removal version has not yet been scheduled."* (Workspace `Cargo.toml` still lists `version = "0.8.0"` on `main` while the README/crate banners target v0.9.0.)
+   - `p3-keccak-air`, `p3-blake3-air`, `p3-sha256-air`: **active (not deprecated)**; README Hashes checklist still leaves `- [ ] modifications to tune BLAKE3 for hashing small leaves` unchecked.
+   - **README Known issues (verbatim):** *"The verifier may panic on certain malformed proofs. Downstream integrators that accept untrusted proofs should wrap `verify` in `catch_unwind` out of caution."*
+
+Last updated: 2026-12-12, because maintainer decisions for Q1–Q3 and verified codebase/upstream facts (`CryptoNoteConfig.h`, `src/crypto/`, `Plonky3/Plonky3` at `0d803737`, and Least Authority's 31 July / 7 November 2024 audit PDFs) were appended. Existing sections, Perplexity/qwen4 passes, confidence score (40), job status (`not started`), and DEC-PQ-0001..0007 (Proposed) are unchanged.

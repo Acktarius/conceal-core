@@ -206,3 +206,29 @@ Branch `cursor/pq-docs-layout-align-3bd9` off `pq` at `12ac86ad`. Documentation 
 - Use the "let's work on job N" convention in [README.md](README.md).
 - P0-4 PR (unchanged, still first).
 - Maintainer reconciliation of the qwen4 suggested corrections.
+
+## 2026-12-12 — Job 07 (P1-1) maintainer decisions Q1–Q3 and upstream verification
+
+Branch `cursor/pq-job07-q1-q3-decisions-a257` off `origin/pq`. Documentation only.
+
+### What changed
+
+- [job-07.md](job-07.md): appended `## Maintainer decisions (Q1–Q3)` recording the maintainer's choices for Q1 (Plonky3 stack, custom audited Poseidon2 AIR over `p3-poseidon2` vs. maintained conventional AIR comparison, `catch_unwind` at C ABI boundary treating verifier panics as consensus + DoS risks), Q2 (three hash roles: Poseidon2 primary with Keccak-256 baseline and BLAKE3 secondary for note tree/commitment/nullifier; conventional vs. Poseidon2 benchmarked for FRI/PCS Merkle hash and Fiat–Shamir challenger; 9 × 31-bit or 4 × 64-bit digest width to clear 256 bits with BHT noted as theoretical only; `cn_fast_hash` vs. Plonky3 Keccak non-interoperability; crate deprecation status), and Q3 (exact spend statement `pk_spend`, `cm`, `nf`, `(root, nf, denom, tx_binding_hash)`, deterministic `rho`, suite-tagged domain constants, leaf-index non-reuse / exact reorg order invariant, binary start with arity-4 alternative, tree-root validity window DEC requirement, one proof per input), plus a verified codebase/upstream facts subsection and an `AGENTS.md` last-updated note. All existing Perplexity and qwen4 passes preserved verbatim; confidence score (40) and status (`not started`) unchanged.
+- [job-14.md](job-14.md): appended a maintainer-decision cross-reference recording that Q4 (nullifier and membership relations) is answered by [job-07.md](job-07.md) Q3 (including the leaf-index reorg invariant and tree-root validity window DEC item) and recording the Plonky3 verifier-panic (`catch_unwind`, consensus/DoS audit risk) constraint for Q1, Q2, and Q7. Existing passes, confidence score (20), and status (`not started`) unchanged.
+- [formulaes.md](formulaes.md): updated `## P1-1` with the maintainer-selected Q3 spend statement formulas, three hash roles, digest width, `cn_fast_hash` vs. Plonky3 Keccak anchors, Plonky3 challenger / DSFS typed transcript verification, crate deprecation status, verifier-panic constraint, Least Authority PDF scope/dates, and verified `CryptoNoteConfig.h` size-cap anchors (marked maintainer-selected for `P1-1`, pending accepted DEC). Added `AGENTS.md` last-updated and documentation-impact notes.
+- No C++, CMake, workflow, confidence score, or DEC status changes; DEC-PQ-0001..0007 in [DECISIONS.md](DECISIONS.md) remain Proposed.
+
+### Checks
+
+- Local code verified on `origin/pq`: `src/CryptoNoteConfig.h:38` (`CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE = 100000`), `:39` (`CRYPTONOTE_COINBASE_BLOB_RESERVED_SIZE = 600`), `:95` (`CRYPTONOTE_MAX_TX_SIZE_LIMIT = 99,400` B); `src/crypto/hash-ops.h:38-43, 50-56`, `src/crypto/hash.c:19-27`, `src/crypto/keccak.c:78-118`, `src/crypto/keccak.h:11` confirming `cn_fast_hash` uses original pre-NIST Keccak-256 (`0x01` padding at `keccak.c:101`, `0x80` at `:103`, 136-byte rate, 24 rounds, 32-byte digest).
+- Upstream `Plonky3/Plonky3` verified on `main` at `0d803737b681774186cd283b1fd2d8e493655c82` (workspace `Cargo.toml` version `0.8.0`):
+  - Least Authority PDFs verified directly: in-repo `audits/` PDF dated 31 July 2024 (6 issues A–F, 6 suggestions) vs. website PDF updated 7 November 2024 (7 issues A–G, adding Issue G duplex-challenger capacity exposure resolved in PR #532); initial review `2edbd19b` (Mar 25 – May 9, 2024), verification `7bb6db50` (June 21, 2024), reports June 25 / July 12, 18, 31 / Nov 7, 2024; `keccak-air` reviewed against native implementation with no issues found (Polygon fixed a missing input constraint during review; no native KAT test at audit time); audit predates recursion and recommends a follow-up after recursion, hiding (ZK), and `circle-FRI`.
+  - Challenger decoupling verified in `uni-stark/src/config.rs` (`StarkConfig::new(pcs, challenger)`), `examples/src/proofs.rs`, `examples/src/types.rs`, and `challenger/src/serializing_challenger.rs`; IETF-draft (`draft-irtf-cfrg-fiat-shamir`) typed Fiat–Shamir transcript layer verified in `challenger/src/fs/mod.rs`, `challenger/src/fs/domain_separator.rs`, `uni-stark/src/transcript.rs`, and `docs/caller-obligations.md`.
+  - Crate statuses verified: `p3-poseidon2`, `p3-keccak-air`, `p3-blake3-air`, `p3-sha256-air` active; `p3-poseidon2-air` (plus `p3-poseidon1-air`, `p3-monolith`, `p3-monolith-air`, `p3-rescue`, `p3-bn254`) deprecated starting with v0.9.0 with no removal version scheduled; BLAKE3 small-leaf tuning unchecked in README; `Known issues` verifier-panic / `catch_unwind` note verified verbatim.
+- Relative Markdown links verified across all four modified files. No build or tests: documentation only.
+
+### Next
+
+- Maintainer answers for Job 07 Q4–Q8 (reference hardware, Phase 1 gate fallback, repo location, Rust DEC, C ABI shape) and Job 14 Q1/Q2/Q3/Q6/Q7.
+- Draft and accept `DEC-PQ-*` entries (including canonical `tx_binding_hash` encoding and tree-root validity window policy) alongside `P1-1` benchmark results and `P0-4` chain counts.
+- P0-4 PR (unchanged, still first).
