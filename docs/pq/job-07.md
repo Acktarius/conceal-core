@@ -127,9 +127,9 @@ Stack choice (Q1), statement definition (Q3), reference devices (Q4), fallback (
 8. Q5 answer — record the gate identity (Zcash Epoch, plan doc :319/:354), review-final.md:173's recommendation, and review-ink-2's "Unverified" timeline as decision inputs.
 9. Apply the INTERNAL marking convention (docs/pq/README.md:31) to verifiable premises.
 
-## Maintainer decisions (Q1–Q3)
+## Maintainer decisions (Q1–Q7)
 
-Recorded 2026-12-12 (America/Toronto). Maintainer selections for `P1-1` (pending accepted `DEC-PQ-*` entries in [DECISIONS.md](DECISIONS.md); DEC-PQ-0001..0007 remain Proposed, confidence remains 40, Job 07 remains `not started`). Existing Perplexity and qwen4 passes above are preserved verbatim. Open questions Q4–Q8 remain unanswered and still require maintainer decisions.
+Recorded 2026-12-12 (America/Toronto). Maintainer selections for `P1-1` (pending accepted `DEC-PQ-*` entries in [DECISIONS.md](DECISIONS.md); `DEC-PQ-0001`..`0009` remain Proposed, confidence remains 40, Job 07 remains `not started`). Existing Perplexity and qwen4 passes above are preserved verbatim. Open question **Q8** (narrow C ABI shape, buffer ownership, error reporting) remains open and still requires a maintainer decision.
 
 ### Q1 — Stack
 
@@ -168,13 +168,51 @@ Cross-referenced in [job-14.md](job-14.md) (Q4) and collected in [formulaes.md](
   - **Required DEC item:** tree-root validity window policy (which recent roots nodes accept across reorgs).
 - **Proof granularity:** One proof per input for the first suite (fixed-shape circuit, simple verifier). Record per-input proof size in `P1-1` as a headline number against the verified transaction size cap (`CRYPTONOTE_MAX_TX_SIZE_LIMIT = 99,400` B) and full-reward zone (`CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE = 100,000` B) to determine whether per-input fits or aggregation (`P2-3`, [job-21.md](job-21.md)) is required.
 
+### Q4 — Reference hardware (proposed targets; caps to be replaced by measurements)
+
+- **Desktop prover:** Two named machines — maintainer's dev desktop (recording CPU model, RAM, OS, GPU) plus an older x86-64 floor (4 cores, AVX2, 8 GB RAM). Report single-thread and multi-thread numbers for all four metrics (proof size, prover time, verifier time, peak RAM). Publish both `-Ctarget-cpu=native` and portable builds separately. Proposed caps (to be replaced by measurements): `< 30 s` proof time, `< 2 GB` peak RAM.
+- **Desktop GPU offload (optional, separate rows):** Profile the CPU prover first to measure hashing/FFT share before building kernels. Plonky3 has no upstream GPU backend (AVX2, AVX-512, NEON only); the `ack/gpu` branch provides OpenCL scaffolding (CPU fallback, GPU-vs-CPU equivalence tests, device assignment) but not kernels. Rules: byte-for-byte match with CPU `p3-poseidon2`, fallback to CPU on failure, never required for verification, and rows kept separate from FC2.
+- **Mobile prover:** Raspberry Pi 5 as ARM proxy, then one named mid-range phone once Rust builds there. First suite rule: **prove locally or not at all** — remote delegation would expose `sk` (which is in the witness); delegation requires a different statement and is out of scope for `P1-1`.
+- **Modest node (FC2 verifier — anchors [job-14.md](job-14.md) Q3):** Two named floors — 2 vCPU / 4 GB x86-64 VPS, and Raspberry Pi 4 (4 GB) as the stricter floor. Report verifier time per proof and per full block, peak RAM, and total IBD sync time for a stated chain length (single-core and multi-core; typical vs. full blocks). Proposed budget (to be replaced by measurements): steady-state block verification `<= ~10%` of the 120 s block time (`DIFFICULTY_TARGET = 120` at `src/CryptoNoteConfig.h:50`) and practical IBD sync time.
+- **Reproducibility:** Publish hardware specs (CPU, RAM, OS), pinned Plonky3 version, Rust toolchain, exact CLI commands, and raw numbers (median and spread across runs).
+
+### Q5 — Phase 1 gate and fallback
+
+- **Gate:** Phase 1 exits on `P1-1` results alone, checked against pre-stated criteria from the plan (proof size, prover time, verifier time, peak RAM on the named Q4 hardware vs. §7.3 targets and the FC2 budget).
+- **Pre-committed fallback order if Plonky3 misses:**
+  1. Re-run with alternative hash config (Keccak vs. Poseidon2).
+  2. Test wider tree (arity 4).
+  3. Test Stwo as second prover.
+  4. If all miss, treat as a "no" for public denominated amounts and revisit design.
+- **Zcash Epoch role:** External comparison point only (cross-check when results arrive, especially hash-based proof-size predictions; investigate sharp divergences).
+
+### Q6 — Repository location (working decision, Proposed [DEC-PQ-0008](DECISIONS.md#dec-pq-0008-separate-repository-for-the-p1-1-stark-benchmark))
+
+- **Separate repository:** Lives in its own repository rather than under `tools/` (which holds only 4 shell scripts today). Exact name (for example `conceal-pq-bench`), owner, and licence (expected MIT-compatible per [DEC-PQ-0005](DECISIONS.md#dec-pq-0005-licence-of-pq-code-in-conceal-core) Proposed) are **TBD / TODO** before formal acceptance.
+- **Scoped C++11/CMake purity:** Keeps `conceal-core` pure C++11/CMake **for the `P1-1` benchmark only** (not a standing project rule; if Stage 2 under [DEC-PQ-0009](DECISIONS.md#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1) accepts Rust for the daemon verifier, `conceal-core` will gain a Cargo dependency).
+- **Traceability:** Each published result set is git-tagged, pins the prover version and Rust toolchain, and is referenced from this file (`docs/pq/job-07.md`) by exact commit hash.
+- **C ABI requirement:** Even in a separate repository, the benchmark must measure through the narrow C ABI that `P2-1c` would call (Q8).
+- **Revisit trigger:** Reconsider layout when Stage 2 ([DEC-PQ-0009](DECISIONS.md#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1) / Q7) is decided if the verifier is to be linked into `conceal-daemon`.
+
+### Q7 — Rust acceptance and pinning (staged, Proposed [DEC-PQ-0009](DECISIONS.md#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1))
+
+- **Stage 1 (Proposed in [DEC-PQ-0009](DECISIONS.md#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1)):** Rust is accepted for the `P1-1` benchmark repository named in [DEC-PQ-0008](DECISIONS.md#dec-pq-0008-separate-repository-for-the-p1-1-stark-benchmark) only, and nowhere else (not linked into `conceal-daemon` or any `conceal-core` binary). Clarifies that `DEC-0004` (`docs/DECISIONS.md:391`) is transport-scoped (QUIC deferral) and its Rust mention (`docs/DECISIONS.md:447`) is quiche-specific, so it does not bar Rust here and is not superseded.
+- **Three-layer pinning:**
+  1. `rust-toolchain.toml` pins an exact stable release with components and targets listed (no nightly).
+  2. `Cargo.lock` is committed and all builds use `--locked`.
+  3. Builds producing a published number or release artifact use vendored sources (`cargo vendor`) and `--offline` / `--frozen`, recording `RUSTFLAGS` and `-Ctarget-cpu` per result set (native and portable builds published separately).
+- **Prover pin and CI licence/advisory check:** Exact Plonky3 release or commit pinned and recorded per result set; CI runs a licence and advisory check (e.g. `cargo deny`) enforcing MIT-compatibility per [DEC-PQ-0005](DECISIONS.md#dec-pq-0005-licence-of-pq-code-in-conceal-core).
+- **C ABI boundary:** Measures through the narrow C ABI that `P2-1c` would call (Q8), with `catch_unwind` panic containment at the boundary.
+- **Stage 2 (separate future DEC — Rust in `conceal-daemon`):** Gated on all of: `P1-1` targets met on Q4 named hardware; green CI on four platforms (Linux, macOS, MinGW/MSYS2, Visual Studio) building the Rust crate behind the C ABI; a decided link model (in-process or out of process) and dependency licence review under [DEC-PQ-0005](DECISIONS.md#dec-pq-0005-licence-of-pq-code-in-conceal-core); a named FFI owner ([job-14.md](job-14.md) Q1); and `catch_unwind` panic containment.
+
 ### Verified codebase and upstream facts (2026-12-12)
 
 All items below were verified directly against `origin/pq` and upstream `Plonky3/Plonky3` (`main` at commit `0d803737b681774186cd283b1fd2d8e493655c82`, workspace `Cargo.toml` version `0.8.0`) plus Least Authority's published PDF; no egress blocks occurred.
 
-1. **Consensus size caps on `origin/pq` (`src/CryptoNoteConfig.h`):**
+1. **Consensus size caps and block target on `origin/pq` (`src/CryptoNoteConfig.h`):**
    - `src/CryptoNoteConfig.h:38`: `CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE = 100000` (100,000 B).
    - `src/CryptoNoteConfig.h:39`: `CRYPTONOTE_COINBASE_BLOB_RESERVED_SIZE = 600` (600 B).
+   - `src/CryptoNoteConfig.h:50`: `DIFFICULTY_TARGET = 120` (120 s block time).
    - `src/CryptoNoteConfig.h:95`: `CRYPTONOTE_MAX_TX_SIZE_LIMIT = CRYPTONOTE_BLOCK_GRANTED_FULL_REWARD_ZONE - CRYPTONOTE_COINBASE_BLOB_RESERVED_SIZE` (= 99,400 B).
 2. **`cn_fast_hash` vs. NIST SHA-3 / Plonky3 Keccak:**
    - `src/crypto/hash-ops.h:38-43, 50-56`: `union hash_state` (200 B / 25 × `uint64_t`), `HASH_SIZE = 32`, `HASH_DATA_AREA = 136`, `cn_fast_hash` declaration.
@@ -193,4 +231,4 @@ All items below were verified directly against `origin/pq` and upstream `Plonky3
    - `p3-keccak-air`, `p3-blake3-air`, `p3-sha256-air`: **active (not deprecated)**; README Hashes checklist still leaves `- [ ] modifications to tune BLAKE3 for hashing small leaves` unchecked.
    - **README Known issues (verbatim):** *"The verifier may panic on certain malformed proofs. Downstream integrators that accept untrusted proofs should wrap `verify` in `catch_unwind` out of caution."*
 
-Last updated: 2026-12-12, because maintainer decisions for Q1–Q3 and verified codebase/upstream facts (`CryptoNoteConfig.h`, `src/crypto/`, `Plonky3/Plonky3` at `0d803737`, and Least Authority's 31 July / 7 November 2024 audit PDFs) were appended. Existing sections, Perplexity/qwen4 passes, confidence score (40), job status (`not started`), and DEC-PQ-0001..0007 (Proposed) are unchanged.
+Last updated: 2026-12-12, because maintainer decisions for Q4–Q7 (reference hardware and FC2 floors, Phase 1 gate/fallback, Proposed [DEC-PQ-0008](DECISIONS.md#dec-pq-0008-separate-repository-for-the-p1-1-stark-benchmark) benchmark repo, and Proposed [DEC-PQ-0009](DECISIONS.md#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1) Stage 1 Rust acceptance and pinning) were added alongside Q1–Q3; Q8 remains open. Earlier on 2026-12-12: maintainer decisions for Q1–Q3 and verified codebase/upstream facts (`CryptoNoteConfig.h`, `src/crypto/`, `Plonky3/Plonky3` at `0d803737`, and Least Authority's 31 July / 7 November 2024 audit PDFs) were appended. Existing sections, Perplexity/qwen4 passes, confidence score (40), job status (`not started`), and `DEC-PQ-0001`..`0009` (Proposed) are unchanged.

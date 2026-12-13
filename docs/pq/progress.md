@@ -232,3 +232,29 @@ Branch `cursor/pq-job07-q1-q3-decisions-a257` off `origin/pq`. Documentation onl
 - Maintainer answers for Job 07 Q4–Q8 (reference hardware, Phase 1 gate fallback, repo location, Rust DEC, C ABI shape) and Job 14 Q1/Q2/Q3/Q6/Q7.
 - Draft and accept `DEC-PQ-*` entries (including canonical `tx_binding_hash` encoding and tree-root validity window policy) alongside `P1-1` benchmark results and `P0-4` chain counts.
 - P0-4 PR (unchanged, still first).
+
+## 2026-12-12 — Proposed DEC-PQ-0008, DEC-PQ-0009, and Job 07 Q4–Q7 decisions
+
+Branch `cursor/pq-dec-0008-0009-job07-q4-q7-e797` off `origin/pq`. Documentation only.
+
+### What changed
+
+- [DECISIONS.md](DECISIONS.md): appended two Proposed entries — [DEC-PQ-0008](DECISIONS.md#dec-pq-0008-separate-repository-for-the-p1-1-stark-benchmark) (separate repository for the `P1-1` STARK benchmark; keeps `conceal-core` pure C++11/CMake for `P1-1` only, name/owner/licence TBD, git-tagged prover and toolchain pins referenced by commit hash from [job-07.md](job-07.md), C ABI measurement preserved, revisit at Stage 2) and [DEC-PQ-0009](DECISIONS.md#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1) (Stage 1 Rust acceptance for the `P1-1` benchmark repository only, clarifying `DEC-0004` is transport-scoped and quiche-specific, three-layer pinning via `rust-toolchain.toml` / `Cargo.lock` `--locked` / `cargo vendor` `--offline`, `cargo deny` MIT-compatibility check, `catch_unwind` at the C ABI boundary, and Stage 2 daemon verifier gates). Kept `DEC-PQ-0001`..`0007` untouched and Proposed; updated header and `Last updated` note.
+- [job-07.md](job-07.md): extended maintainer decisions from Q1–Q3 to **Q1–Q7** (noting Q8 remains open) covering Q4 (desktop prover machines and `< 30 s` / `< 2 GB` proposed caps, separate native/portable builds, optional GPU offload rules and `ack/gpu` OpenCL scaffolding context, mobile prove-locally-or-not-at-all rule with Raspberry Pi 5 proxy, modest-node FC2 floors — 2 vCPU / 4 GB VPS and Raspberry Pi 4 4 GB — with proposed `<= ~10%` of 120 s steady-state budget and IBD sync reporting, plus reproducibility requirements), Q5 (Phase 1 exits on `P1-1` alone, four-step pre-committed fallback order, Zcash Epoch as external comparison point only), Q6 (Proposed [DEC-PQ-0008](DECISIONS.md#dec-pq-0008-separate-repository-for-the-p1-1-stark-benchmark)), and Q7 (Proposed [DEC-PQ-0009](DECISIONS.md#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1)). Preserved all Perplexity and qwen4 passes verbatim; confidence (40) and status (`not started`) unchanged.
+- [job-14.md](job-14.md): extended maintainer-decision cross-references to cover **Q3** (FC2 verifier budget anchored to Job 07 Q4's two modest-node floors and proposed `<= ~10%` of 120 s steady-state block verification budget at `DIFFICULTY_TARGET = 120`, `src/CryptoNoteConfig.h:50`) and **Q6 & Q7** (linked to Proposed [DEC-PQ-0009](DECISIONS.md#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1) Stage 1 benchmark-only scope and Stage 2 daemon verifier gates, plus [DEC-PQ-0008](DECISIONS.md#dec-pq-0008-separate-repository-for-the-p1-1-stark-benchmark)). Preserved all Perplexity and qwen4 passes verbatim; confidence (20) and status (`not started`) unchanged.
+- [roadmap.md](roadmap.md): added [DEC-PQ-0008](DECISIONS.md#dec-pq-0008-separate-repository-for-the-p1-1-stark-benchmark) and [DEC-PQ-0009](DECISIONS.md#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1) to the DEC pointer table, linked both from rows `07 P1-1` and `14 P2-1c` (keeping status `not started` and scores 40/20 unchanged), updated the Rust cross-cutting blocker line, and updated the `Last updated` note.
+- [README.md](README.md): updated the `DECISIONS.md` summary count from seven (`DEC-PQ-0001`..`0007`) to nine (`DEC-PQ-0001`..`0009`, all Proposed) and added a `Last updated` note.
+- No C++, CMake, workflow, confidence score, or DEC acceptance changes.
+
+### Checks
+
+- Local anchors verified on `origin/pq`: `docs/DECISIONS.md:391` (`DEC-0004` transport-scoped QUIC deferral), `docs/DECISIONS.md:447` (quiche-specific Rust note), `src/CryptoNoteConfig.h:50` (`DIFFICULTY_TARGET = 120`).
+- All relative Markdown links and fragment anchors checked across every modified file (`docs/pq/DECISIONS.md`, `docs/pq/job-07.md`, `docs/pq/job-14.md`, `docs/pq/roadmap.md`, `docs/pq/progress.md`, `docs/pq/README.md`).
+- No build or tests: documentation only.
+
+### Next
+
+- Maintainer decision on Job 07 Q8 (narrow C ABI shape, buffer ownership, error reporting) and Job 14 Q1/Q2/Q7 open items (FFI owner, audit plan, link model, dependency licence audit).
+- Resolve `DEC-PQ-0008` TBD repository identity (name, owner, MIT-compatible licence) and `DEC-PQ-0009` open questions (exact stable Rust version, Windows MSVC/GNU ABI choices, CI checker) prior to acceptance.
+- Maintainer acceptance of `DEC-PQ-0001`..`0009`.
+- P0-4 PR (unchanged, still first).

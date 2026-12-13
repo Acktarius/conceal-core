@@ -4,9 +4,9 @@ Durable choices for the post-quantum track in [roadmap.md](roadmap.md): algorith
 
 Entries here use their own numbers, `DEC-PQ-XXXX`, so they never collide with the node `DEC-XXXX` sequence. Use the entry template from [../DECISIONS.md](../DECISIONS.md). Append; when a decision changes, mark the old entry Superseded and link the new one.
 
-Every entry below is **Proposed**. None is accepted. Each records the open choice named by the 2026-12-10 feasibility assessment and the option the assessment recommends. A maintainer accepts, rejects or replaces it.
+Every entry below is **Proposed**. None is accepted. Entries `DEC-PQ-0001` to `DEC-PQ-0007` record the open choices named by the 2026-12-10 feasibility assessment and the option the assessment recommends; `DEC-PQ-0008` and `DEC-PQ-0009` record maintainer-proposed working decisions for `P1-1`. A maintainer accepts, rejects or replaces each entry.
 
-Last updated: 2026-12-10, because the file was created and seeded with seven Proposed entries from the feasibility assessment ([progress.md](progress.md)).
+Last updated: 2026-12-12, because Proposed entries `DEC-PQ-0008` (separate repository for the `P1-1` STARK benchmark) and `DEC-PQ-0009` (Stage 1 Rust acceptance for the `P1-1` benchmark only) were appended ([progress.md](progress.md)). Earlier: 2026-12-10, because the file was created and seeded with seven Proposed entries from the feasibility assessment ([progress.md](progress.md)).
 
 ---
 
@@ -319,5 +319,134 @@ Wire layout of `crypto_suite_id` (width, position). The external parser inventor
 #### Documentation impact
 
 [roadmap.md](roadmap.md) P2-1a.
+
+---
+
+### DEC-PQ-0008: Separate repository for the P1-1 STARK benchmark
+
+- Date: 2026-12-12
+- Status: Proposed
+- Owners: Conceal maintainers (TBD)
+- Related work: [roadmap.md](roadmap.md) P1-1, P2-1c; [job-07.md](job-07.md) Q6, Q7, Q8; [DEC-PQ-0005](#dec-pq-0005-licence-of-pq-code-in-conceal-core); [DEC-PQ-0009](#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1)
+- Supersedes: none
+- Superseded by: none
+
+#### Context
+
+`P1-1` benchmarks a Rust-based STARK spend circuit (Plonky3 per [job-07.md](job-07.md) Q1) outside `conceal-daemon`. The open layout question ([job-07.md](job-07.md) Q6) was whether to place the benchmark under `tools/` in `conceal-core` or in a separate repository. Today `tools/` holds only four shell scripts (`deploy.sh`, `fetch_checkpoints.sh`, `fetch_checkpoints_testnet.sh`, `make_swap.sh`), and `conceal-core` builds as pure C++11/CMake with no Cargo toolchain or `rust-toolchain.toml`.
+
+#### Decision (proposed)
+
+- The `P1-1` STARK spend benchmark lives in a separate repository, not under `tools/`.
+- This keeps `conceal-core` pure C++11/CMake **for the `P1-1` benchmark**. It is not a standing rule for the project: if Stage 2 under [DEC-PQ-0009](#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1) accepts Rust for the daemon verifier, `conceal-core` will gain a Cargo dependency.
+- Repository identity — exact name (for example `conceal-pq-bench`), owner, and licence (expected MIT-compatible per [DEC-PQ-0005](#dec-pq-0005-licence-of-pq-code-in-conceal-core) Proposed) — is **TBD / TODO**, to be filled in before formal acceptance.
+- Traceability: each published result set is git-tagged, pins the prover version (for example Plonky3) and Rust toolchain, and is referenced from [job-07.md](job-07.md) by exact commit hash.
+- C ABI requirement preserved: even in a separate repository, the benchmark must measure through the narrow C ABI that `P2-1c` would call ([job-07.md](job-07.md) Q8).
+- Revisit trigger: reconsider layout when Stage 2 ([DEC-PQ-0009](#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1) / [job-07.md](job-07.md) Q7) is decided if the verifier is to be linked into `conceal-daemon`.
+
+#### Rationale
+
+Keeps benchmark experiments, Cargo lockfiles, vendored Rust crates, and benchmark CI isolated from `conceal-core` while `P1-1` is gathering evidence, without pre-committing to keeping Rust out of `conceal-core` permanently. Requiring git-tagged pins, commit-hash backlinks, and measurement through the `P2-1c` C ABI prevents the separate repository from drifting away from daemon integration constraints.
+
+#### Consequences
+
+`conceal-core` needs no Cargo or Rust build changes during Phase 1. Benchmark contributors work in a dedicated repository whose CI handles Rust toolchain pinning and licence/advisory checks per [DEC-PQ-0009](#dec-pq-0009-rust-accepted-for-the-p1-1-benchmark-only-stage-1). Result sets must be explicitly referenced by commit hash from `docs/pq/job-07.md`.
+
+#### Compatibility impact
+
+None. No consensus, wallet, or build change in `conceal-core`.
+
+#### Evidence
+
+`tools/` inspection on `origin/pq`: four tracked shell scripts (`deploy.sh`, `fetch_checkpoints.sh`, `fetch_checkpoints_testnet.sh`, `make_swap.sh`); `CMAKE_CXX_STANDARD 11` in `CMakeLists.txt:10`.
+
+#### Open questions
+
+TODO before formal acceptance: exact repository name (e.g. `conceal-pq-bench`), repository owner/org, and exact MIT-compatible licence.
+
+#### Documentation impact
+
+[roadmap.md](roadmap.md) P1-1, P2-1c; [job-07.md](job-07.md) Q6 answer; [job-14.md](job-14.md) Q6, Q7.
+
+---
+
+### DEC-PQ-0009: Rust accepted for the P1-1 benchmark only (Stage 1)
+
+- Date: 2026-12-13
+- Status: Proposed
+- Owners: Conceal maintainers (TBD)
+- Related work: [roadmap.md](roadmap.md) P1-1, P2-1c; [job-07.md](job-07.md) Q7, Q8; [job-14.md](job-14.md) Q6, Q7; DEC-PQ-0005; DEC-PQ-0008
+- Supersedes: none
+- Superseded by: none
+
+#### Context
+
+All three candidate provers (Winterfell, Plonky3, Stwo) are Rust. conceal-core
+builds with `CMAKE_CXX_STANDARD 11` and no DEC accepts Rust. DEC-0004 is
+transport-scoped (QUIC deferral); its Rust mention is a quiche-specific note,
+so it does not bar Rust here and this entry does not supersede it. Whether Rust
+enters `conceal-daemon` is a separate question, left to Stage 2.
+
+#### Decision (proposed)
+
+Stage 1 (this entry):
+- Rust is accepted for the P1-1 benchmark repository named in DEC-PQ-0008, and
+  nowhere else. It is not linked into `conceal-daemon` or any conceal-core
+  binary.
+- Toolchain pinning in the benchmark repository:
+  - `rust-toolchain.toml` pins an exact stable release, with components and
+    targets listed. No nightly.
+  - `Cargo.lock` is committed. All builds use `--locked`.
+  - Builds that produce a published number or a release artifact use vendored
+    sources (`cargo vendor`) and `--offline`.
+  - The prover (for example Plonky3) is pinned to an exact release or commit.
+    The pin is recorded with each result set.
+  - `RUSTFLAGS` and `-Ctarget-cpu` are recorded per result set. Native and
+    portable builds are published separately.
+- A licence and advisory check (for example `cargo deny`) runs in the
+  benchmark's CI. Dependencies must be MIT-compatible per DEC-PQ-0005.
+- The benchmark measures through the narrow C ABI that P2-1c would call
+  (job-07 Q8), with panics contained at the boundary. The upstream README
+  records that the Plonky3 verifier may panic on malformed proofs.
+
+Stage 2 (not decided here, separate DEC): Rust in `conceal-daemon`. It is gated
+on all of:
+- P1-1 numbers meet the size and FC2 targets on the named hardware (job-07 Q4).
+- Green CI on four platforms (Linux, macOS, MinGW/MSYS2, Visual Studio)
+  building the Rust crate behind the C ABI.
+- A decided link model (in-process or out of process) and a dependency
+  licence review under DEC-PQ-0005.
+- A named FFI owner (job-14 Q1).
+
+#### Rationale
+
+Lets P1-1 proceed with the real candidate stacks without putting Rust in the
+daemon's build before the evidence exists. Pinning from the first commit makes
+published numbers reproducible and keeps the supply-chain surface small.
+
+#### Consequences
+
+The daemon stays C++11/CMake through Phase 1. If Stage 2 is accepted, the
+verifier crate needs a place in the conceal-core build and CI, decided then.
+Benchmark numbers depend on pinned versions, so upgrades need a new result set.
+
+#### Compatibility impact
+
+None. No consensus, wallet or build change in conceal-core.
+
+#### Evidence
+
+DEC-0004 scope: docs/DECISIONS.md:391 (transport-scoped); Rust mention at
+docs/DECISIONS.md:447 is quiche-specific. No rust-toolchain.toml exists in the
+repo today (qwen4 check, job-14).
+
+#### Open questions
+
+Exact stable version to pin. Which Windows ABI each Windows build uses (MSVC or
+GNU). Whether CI runs `cargo deny` or another checker.
+
+#### Documentation impact
+
+[roadmap.md](roadmap.md) P1-1; [job-07.md](job-07.md) Q7 answer; [job-14.md](job-14.md) Q6.
 
 ---
