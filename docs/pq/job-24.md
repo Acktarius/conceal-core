@@ -1,6 +1,6 @@
 # Job 24 — P4-1. Fork activation, turnstile and supply invariant
 
-**Source:** docs/pq/roadmap.md § P4-1. Confidence: 40. Fork: yes.
+**Source:** docs/pq/roadmap.md § P4-1. Confidence: 40. Fork: yes. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 The plan runs v3 transactions beside legacy transactions, keeps the turnstile open, holds the invariant that the legacy total plus the pool total equals supply (§8.2), and has migration spends use the usual ring signature on legacy outputs (§8.3). The roadmap proposes a consensus minimum ring size for legacy spends at the PQ height ([DEC-PQ-0006](DECISIONS.md#dec-pq-0006-consensus-minimum-ring-size-for-legacy-spends)), public per-denomination supply counters, and a PQ height separate from node slices 3 to 4. To reach 88 the job needs DEC-PQ-0006 and DEC-PQ-0007 accepted, a supply-counter design, a decision on forcing rewards and change into new notes (§12.9), and ordering against node slices 3 to 4.

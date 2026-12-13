@@ -1,6 +1,6 @@
 # Job 03 — P0-1. Bridge signer
 
-**Source:** docs/pq/roadmap.md § P0-1. Confidence: 30. Fork: no.
+**Source:** docs/pq/roadmap.md § P0-1. Confidence: 30. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Guardian signing for the wCCX bridge with Ed25519 plus SLH-DSA, deployable early (§7.1.6, §11) — roadmap lines 133–144. Proposed approach: in the bridge repository, not here, a composite signer: the existing Ed25519 key plus ML-DSA-65 from OpenSSL 3.5 or later. The verifier requires both. SLH-DSA is added only if DEC-PQ-0002's FC14 reasoning is extended to signatures for the bridge. One PR: signer module, verifier, FIPS 204 known-answer vectors. Call it "bridge signer" to avoid the conceal-guardian clash. Status-table note: "Code not in this repository" (phase 0).

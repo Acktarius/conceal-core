@@ -1,6 +1,6 @@
 # Job 11 — P1-5. Size model validation
 
-**Source:** docs/pq/roadmap.md § P1-5. Confidence: 60. Fork: no.
+**Source:** docs/pq/roadmap.md § P1-5. Confidence: 60. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Validate the CCX-PQ-002 §7.3 size model and targets. The roadmap proposes a small script under `tools/` that publishes the formula, with the transaction cap and reward zone as inputs, so the model covers consensus economics as well as disk. It also names the HQC parameter set (HQC-128 is the only set that fits the 5.9 KB figure, per F-2).

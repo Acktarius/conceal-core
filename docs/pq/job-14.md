@@ -1,6 +1,6 @@
 # Job 14 — P2-1c. STARK spend layer and nullifier set in consensus
 
-**Source:** docs/pq/roadmap.md § P2-1c. Confidence: 20. Fork: yes.
+**Source:** docs/pq/roadmap.md § P2-1c. Confidence: 20. Fork: yes. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Add a hash-based STARK membership layer over per-denomination note trees, with nullifiers replacing key images and a public sum check (CCX-PQ-002 §7.1.1). The roadmap proposes keeping the verifier behind a narrow C ABI selected by `crypto_suite_id`, so it can be swapped. Ship nullifier set and tree storage first with test vectors and reorg tests; the verifier last. Storage on MDBX after node slice 5.

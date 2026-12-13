@@ -1,6 +1,6 @@
 # Job 06 — P0-4. Per-denomination output counts
 
-**Source:** docs/pq/roadmap.md § P0-4. Confidence: 92. Fork: no.
+**Source:** docs/pq/roadmap.md § P0-4. Confidence: 92. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Obtain the number of outputs per denomination on the chain (§6.4, §11) — roadmap lines 173–182. Proposed approach: one PR extending `conceal-chain-audit` (`tests/ChainAudit/`) with a per-amount report: outputs, key images, unspent, for each `Currency::PRETTY_AMOUNTS` entry and for non-pretty amounts separately; multisig outputs and their spend state. Record node height and date. Run in the same pass as node slice 2.95 and the slice 3 pretty-amount scan. Read-only, no fork. Status-table note: "Ready. Extend `conceal-chain-audit`" (phase 0).

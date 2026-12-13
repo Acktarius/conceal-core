@@ -1,6 +1,6 @@
 # Job 19 — P2-1h. New deposit type
 
-**Source:** docs/pq/roadmap.md § P2-1h. Confidence: 25. Fork: yes.
+**Source:** docs/pq/roadmap.md § P2-1h. Confidence: 25. Fork: yes. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Introduce a new deposit type: existing deposits run to term; withdrawals land in new notes; the new deposit type is to be decided, with pq-conceal's ML-DSA-65 deposits as reference (§8.1). The proposed approach: finish node slices 3 to 4 first; then a PQ deposit output under v3, signed with ML-DSA-65 from the pinned library; a second family only if FC14 is held for deposits. To reach 88: a DEC on the deposit model (transparent or not, signature family); node slices 3 to 4 done; interaction with interest v4 tested. Status-table note: after node slices 3 to 4.

@@ -1,6 +1,6 @@
 # Job 02 — AU-1. ML-DSA release signing and host keys
 
-**Source:** docs/pq/roadmap.md § AU-1. Confidence: not scored. Fork: no.
+**Source:** docs/pq/roadmap.md § AU-1. Confidence: not scored. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Prove release origin, not only integrity. §6.5 lists signed releases; no phase holds it (roadmap line 123). Proposed approach: sign `SHA256SUMS` with an ML-DSA-65 key using OpenSSL 3.5 or later, as a detached signature published beside it. Add a P-384 or RSA-3072 detached signature as the stopgap for verifiers without ML-DSA. SSH host and user keys: OpenSSH has no ML-DSA keys, so use `ecdsa-sha2-nistp384` or RSA-3072 as the stopgap. The signing key stays off CI runners until a key-handling decision exists. Status-table note: "P-384 or RSA-3072 stopgap" (phase: infra).

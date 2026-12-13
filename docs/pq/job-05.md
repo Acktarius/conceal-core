@@ -1,6 +1,6 @@
 # Job 05 — P0-3. Matrix confirmation
 
-**Source:** docs/pq/roadmap.md § P0-3. Confidence: 65. Fork: no.
+**Source:** docs/pq/roadmap.md § P0-3. Confidence: 65. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 Confirm the matrix and the §12 open decisions (§11 gate: maintainer decisions and data) — roadmap lines 161–171. Proposed approach: a CCX-PQ-002 revision that fixes F-1 to F-5 and adds the code facts above that change scores (no consensus ring floor; seed proof larger than one scalar multiplication; per-transaction proofs exceed today's size limits). Record outcomes by moving the DECISIONS.md entries out of Proposed. Status-table note: "Fix F-1 to F-5 first" (phase 0).

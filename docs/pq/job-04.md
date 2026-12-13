@@ -1,6 +1,6 @@
 # Job 04 — P0-2. PQ message envelope
 
-**Source:** docs/pq/roadmap.md § P0-2. Confidence: 30. Fork: no.
+**Source:** docs/pq/roadmap.md § P0-2. Confidence: 30. Fork: no. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 A PQ message envelope under the KEM combiner (§8.1, §11) — roadmap lines 146–159. Proposed approach: Phase 0 ships the format specification, library integration and test vectors only. ML-KEM-768 (liboqs or OpenSSL 3.5) for encapsulation; an AEAD tag replaces the zero checksum (XChaCha20-Poly1305 from libsodium, or ChaCha20-Poly1305 from OpenSSL). A new versioned extra tag; `0x04` stays readable. On-chain use waits for PQ addresses (P1-4). Status-table note: "Needs recipient KEM keys (P1-4)" (phase 0).

@@ -1,6 +1,6 @@
 # Job 27 — P5-1. Sunset of unmigrated legacy outputs
 
-**Source:** docs/pq/roadmap.md § P5-1. Confidence: 30. Fork: yes.
+**Source:** docs/pq/roadmap.md § P5-1. Confidence: 30. Fork: yes. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 The plan sunsets legacy outputs in 2031 unless pulled forward; afterwards legacy outputs are spendable only with a STARK seed proof (§8.2 era 3, §11). The roadmap proposes writing the F-1 contingency and the F-5 procedure before Phase 1 ends, and pinning a height, not a year ([DEC-PQ-0004](DECISIONS.md#dec-pq-0004-sunset-height-and-pull-forward-procedure)). To reach 88 the job needs DEC-PQ-0004 accepted (height, who pulls forward, which milestone, notice), the F-1 contingency, P1-3 results, and a stranded-funds policy (FS23).

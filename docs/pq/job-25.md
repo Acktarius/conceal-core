@@ -1,6 +1,6 @@
 # Job 25 — P4-2. Fee discount on new notes
 
-**Source:** docs/pq/roadmap.md § P4-2. Confidence: 70. Fork: yes.
+**Source:** docs/pq/roadmap.md § P4-2. Confidence: 70. Fork: yes. **Navigate:** [README.md](README.md) (entry point) · [roadmap.md](roadmap.md#job-index) (status, blockers, order) · [progress.md](progress.md) (event history). Roadmap sections and file line numbers cited in this file ("§ ID", "roadmap lines N", "roadmap.md:N", "README.md:N") refer to the files at `12ac86ad`, before the 2026-12-12 layout alignment; this file's own line numbers are unchanged.
 
 ## Task to accomplish
 The plan calls for a fee discount on new notes (§8.2 era 2). The roadmap proposes discounting only turnstile transactions that meet the ring floor and a minimum input count, while keeping the DEC-0006 pool caps. To reach 88 the job needs a DEC on discount size, qualifying transactions and the per-block spam bound.
