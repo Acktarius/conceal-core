@@ -458,6 +458,8 @@ on the uploader's Launchpad account; `sudo apt install devscripts dput`.
    cd ppa-upload
    ```
 
+   `ppa-upload/` is in `.gitignore`; treat it as disposable local staging only.
+
 4. Verify every series before signing. Each must show matching checksums,
    `Version: <ver>-1~<series>1` in `README.txt` and `.changes`,
    `Distribution: <series>`, the tag's commit, a clean extract, and the same

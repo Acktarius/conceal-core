@@ -36,6 +36,9 @@ external/FTXUI/
 
 # Generated from package/deb by the Debian package build
 /debian/
+
+# Local PPA upload staging (`gh run download … -D ppa-upload`)
+ppa-upload/
 # Local agent / tooling (not tracked)
 .repo-kit/
 
