@@ -1,10 +1,12 @@
 # AI provider discovery
 
 Status: First implementation, disabled by default. Proposed as [DEC-0005](DECISIONS.md).
-Last updated: 2026-11-30, `--enable-ai-discovery` is a presence switch (no value). The same day, stdin `print_ai` lists the local directory. Previous (2026-11-17): protocol v1 was redefined in place before any release tag contained it: CCX address contact with an offline spend-key binding, per-second billing, a model digest, sync cursor continuation, reserved local registry slots, and a second capability probe after timeout.
+Last updated: 2026-12-30, because slice 6.0 opened for relay advertisements on the same TCP/Levin session; provider discovery v1 is unchanged. Previous: 2026-11-30, `--enable-ai-discovery` is a presence switch (no value). The same day, stdin `print_ai` lists the local directory. Previous (2026-11-17): protocol v1 was redefined in place before any release tag contained it: CCX address contact with an offline spend-key binding, per-second billing, a model digest, sync cursor continuation, reserved local registry slots, and a second capability probe after timeout.
 Audience: Conceal Core, conceal-ai-miner, and concealed-ai.
 
 This is discovery only. It does not negotiate contracts, move prompts, stream inference, schedule GPUs, or talk to llama.cpp. It does not open a second listener and it does not use QUIC. [DEC-0004](DECISIONS.md) still holds: discovery stays on production TCP/Levin, QUIC performance is unmeasured, and the transport proof of concept is proposed, not approved, and not started.
+
+Slice [6.0](slices/6.0/slice.md) (opened 2026-12-30) adds relay advertisements on this same TCP/Levin session. Relay advertisement v1 omits reachability. This slice does not open a UDP listener. Provider advertisement v1 stays unchanged.
 
 ## Component boundaries
 
