@@ -15,7 +15,9 @@ Bring the clang-tidy error count to 0 in the four files that the `ack/wallet` MD
 
 Rationale: slice 5.1 then starts from a clean lint count, so any new clang-tidy error in these
 files comes from the port. `src/CryptoNoteCore/Blockchain.cpp` is out of scope: it is consensus
-code, and `ack/wallet` replaces it with `src/Blockchain/`.
+code. Last updated 2026-12-30: slice 5.1 keeps `Blockchain.cpp` whole and adds a storage
+interface beside it. The earlier note that `ack/wallet` replaces that file with `src/Blockchain/`
+is superseded ([slice 5.1](../5.1/slice.md)).
 
 ## Depends on
 

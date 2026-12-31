@@ -81,8 +81,12 @@ Last updated because: 2026-12-12 — `check.yml` `push` and `pull_request`
 triggers limited to `master` and `development` (push was `**`; pull_request
 had no branch filter).
 
-Last updated because: 2026-12-30 — package version examples and recipe targets
-use `6.8.1` (patch with classic blockchain storage repair, slice 5.07).
+Last updated because: 2026-12-30 — slice 5.1 records a follow-up: the Launchpad PPA
+source package must ship the libmdbx 0.14.4 amalgamated archive (branch
+`ci/ppa-source-packages`; [DEC-0025](DECISIONS.md#dec-0025-libmdbx-0144-download-and-hash-policy)).
+That packaging change is not done in this docs-only opening. Same day: package
+version examples and recipe targets use `6.8.1` (patch with classic blockchain
+storage repair, slice 5.07).
 Last updated because: 2026-12-20 — package version examples and recipe targets
 moved from `6.7.7` to `6.8.0` for the V9 upgrade release. Historical `6.7.6`
 binary-rename and `6.7.7-1` first Launchpad PPA release notes are unchanged.

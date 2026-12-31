@@ -4,6 +4,8 @@ Status: Active
 Maintainers: Conceal contributors working on post-quantum planning, architecture, benchmarking, and implementation
 Scope: Decision tracking for Conceal post-quantum research, migration strategy, and implementation work
 
+Last updated: 2026-12-30, because a corrective pass rewrote DEC-0021 in place so the classic reader is `conceal-migrate`, set DEC-0024 `Supersedes` to none, and recorded the CMake 3.5 `file(DOWNLOAD)` path in DEC-0025. Earlier the same day Proposed DEC-0022 through DEC-0026 recorded slice 5.1 storage, key encoding, `--no-mdbx`, libmdbx download policy, and Rust through slice 5.11.
+
 ## How to use this file
 
 Use this file to record major technical and strategic decisions related to Conceal post-quantum work.
@@ -1326,7 +1328,7 @@ Local chain data uses `blocks.dat` plus `blockindexes.dat` (`SwappedVector`). Da
 #### Decision
 
 - **When:** Recovery runs **automatically** at open when `load_existing` is true. **No CLI flag.** Guards: genesis is checked before any write; a file that cannot be opened read-write fails startup with both files unchanged; bytes after a valid index are never adopted without passing the record checks, and never past the cap when there is one (amended 2026-12-30, below); `load_existing == false` skips recovery.
-- **Where:** Implement repair in the shared **`SwappedVector` open/load path** (not classic-only code in `Blockchain::init` alone), so `conceal-daemon`, walletd, conceal-desktop's in-process node, `conceal-chain-audit`, and the classic reader on the MDBX port branch (`MigrationTool` via the same `SwappedVector::open`) all share one behavior.
+- **Where:** Implement repair in the shared **`SwappedVector` open/load path** (not classic-only code in `Blockchain::init` alone), so `conceal-daemon`, walletd, conceal-desktop's in-process node, `conceal-chain-audit`, and the slice 5.11 `conceal-migrate` reader (via the same `SwappedVector::open`) all share one behavior.
 - **Record checks** (required for tail repair and index rebuild; no PoW or signature re-validation):
   1. The record parses and consumes exactly its indexed size.
   2. `previousBlockHash` matches the previous block.
@@ -1392,6 +1394,267 @@ Code and tests are in place; slice closed 2026-12-30 after owner mainnet validat
 #### Documentation impact
 
 - [slices/5.07/slice.md](slices/5.07/slice.md), [slices/5.07/progress.md](slices/5.07/progress.md), [roadmap.md](roadmap.md).
-- This entry. Last updated 2026-12-30 because the owner chose the forward scan with a cap (Option A) and a read-only `conceal-chain-audit`.
+- This entry. Last updated 2026-12-30 because the Where bullet now names the slice 5.11 `conceal-migrate` reader.
+
+---
+
+### DEC-0022: Storage interface beside a whole `Blockchain.cpp`
+
+- Date: 2026-12-30
+- Status: Proposed
+- Owners: Conceal contributors
+- Related work: [slice 5.1](slices/5.1/slice.md), [slice 5.11](slices/5.11/slice.md)
+- Supersedes: none
+- Superseded by: none
+- Tags: `storage`, `daemon`
+
+#### Context
+
+`origin/ack/wallet` replaced `src/CryptoNoteCore/Blockchain.cpp` with `src/Blockchain/` and dropped SwappedVector. `development` kept a whole `Blockchain.cpp` through slices 5.0, 5.05, and 5.07.
+
+#### Decision
+
+`src/CryptoNoteCore/Blockchain.cpp` stays whole. Add a storage interface next to it, with two implementations: the swapped vector and MDBX. The daemon chooses the backend at start. One binary supports both.
+
+#### Rationale
+
+The file split is a large unrelated move. Keeping `Blockchain.cpp` preserves the 5.0 / 5.05 / 5.07 work and lets `--no-mdbx` keep today's store.
+
+#### Consequences
+
+- Slice 5.1 ports MDBX behavior onto the current file layout.
+- The `ack/wallet` `src/Blockchain/` tree is not imported.
+
+#### Compatibility impact
+
+Consensus, P2P, and RPC stay the same. Local storage layout changes when MDBX is used.
+
+#### Evidence
+
+Owner decision 2026-12-30. `development` at `32741c3c` still has `Blockchain.cpp` and `SwappedVector`.
+
+#### Open questions
+
+None for the architecture split. Backend selection detail is [DEC-0024](#dec-0024---no-mdbx-startup-matrix-and-legacy-data-refusal).
+
+#### Documentation impact
+
+- [slices/5.1/slice.md](slices/5.1/slice.md), [roadmap.md](roadmap.md).
+- This entry. Last updated 2026-12-30 because slice 5.1 opened.
+
+---
+
+### DEC-0023: MDBX keys are big-endian and use the default byte-order comparator
+
+- Date: 2026-12-30
+- Status: Proposed
+- Owners: Conceal contributors
+- Related work: [slice 5.1](slices/5.1/slice.md)
+- Supersedes: none
+- Superseded by: none
+- Tags: `storage`
+
+#### Context
+
+`ack/wallet` stored heights as decimal strings such as `be_%010d` (`MDBXBlockchainStorage.cpp:46-49` at `5310a9be`). That branch was never released.
+
+#### Decision
+
+Every key is big-endian and compared with MDBX's default byte-order comparator. Do not set `MDBX_INTEGERKEY`. Heights are 4-byte big-endian `uint32`. Composite keys are concatenated big-endian fields. Keep all encoding in one helper header with its own unit tests. Sequential block inserts use `MDBX_APPEND`. Databases created by `ack/wallet` are not supported.
+
+#### Rationale
+
+Big-endian bytes sort in numeric order under the default comparator, without integer-key flags or decimal padding.
+
+#### Consequences
+
+- One helper header owns encoding.
+- An `ack/wallet` data directory is refused, not opened.
+
+#### Compatibility impact
+
+New MDBX directories only. Classic files stay readable through `--no-mdbx` or `conceal-migrate`.
+
+#### Evidence
+
+Owner decision 2026-12-30. `ack/wallet` string keys recorded from `origin/ack/wallet` at `5d74c988`.
+
+#### Open questions
+
+Exact `meta` value encodings.
+
+#### Documentation impact
+
+- [slices/5.1/slice.md](slices/5.1/slice.md).
+- This entry. Last updated 2026-12-30 because slice 5.1 opened.
+
+---
+
+### DEC-0024: `--no-mdbx` startup matrix and legacy-data refusal
+
+- Date: 2026-12-30
+- Status: Proposed
+- Owners: Conceal contributors
+- Related work: [slice 5.1](slices/5.1/slice.md), [slice 5.11](slices/5.11/slice.md), [DEC-0021](#dec-0021-classic-blockchain-storage-is-repaired-automatically-at-swappedvector-open)
+- Supersedes: none
+- Superseded by: none
+- Tags: `storage`, `daemon`, `compatibility`, `rollout`
+
+#### Context
+
+A one-way move to MDBX must not silently convert, delete, or rename an existing classic data directory. Desktop needs a distinct exit code when legacy data is found.
+
+#### Decision
+
+MDBX is the default. `--no-mdbx` keeps today's SwappedVector storage, including the slice 5.07 repair at open. Config-file key `no-mdbx=1`. The command-line flag wins over the config file.
+
+Startup matrix:
+
+- no data: create the selected backend and sync;
+- MDBX only + `--no-mdbx`: refuse to start, explain;
+- legacy only + default: refuse to start and print three choices: (1) migrate with `conceal-migrate --data-dir <dir>`, (2) move or delete `blocks.dat` and `blockindexes.dat` and resync from block 0, (3) restart with `--no-mdbx`. Exit with a distinct exit code so conceal-desktop can detect it. Never migrate, delete, or rename automatically. No interactive prompt;
+- both present: the default uses MDBX only if the migration-complete marker is set, otherwise refuses; `--no-mdbx` uses the legacy files.
+
+The flag's lifetime and any eventual removal of SwappedVector are a separate, later decision.
+
+#### Rationale
+
+Default MDBX gives new and migrated nodes the new store. Keeping SwappedVector behind a flag preserves a rollback path and the 5.07 repair. Refusing mixed or legacy-only directories avoids a silent one-way conversion.
+
+#### Consequences
+
+- Daemon start grows a backend choice and new refuse paths.
+- conceal-desktop can key off the distinct exit code ([slice 5.11](slices/5.11/slice.md)).
+- `--no-mdbx` is a CLI / config / default change and belongs in this log.
+
+#### Compatibility impact
+
+A classic data directory does not start on the default backend until the operator migrates, resyncs, or passes `--no-mdbx`. Older binaries still read the classic files.
+
+#### Evidence
+
+Owner decision 2026-12-30. Current daemon config load keeps a command-line value when the config file is stored second (`src/Daemon/Daemon.cpp:133-177`).
+
+#### Open questions
+
+- Distinct exit-code number.
+- How walletd and the desktop in-process node select a backend.
+- Flag lifetime and SwappedVector removal.
+
+#### Documentation impact
+
+- [slices/5.1/slice.md](slices/5.1/slice.md), [slices/5.11/slice.md](slices/5.11/slice.md), [roadmap.md](roadmap.md).
+- This entry. Last updated 2026-12-30 because `Supersedes` is none; the roadmap row already carries the MDBX-default wording.
+
+---
+
+### DEC-0025: libmdbx 0.14.4 download-and-hash policy
+
+- Date: 2026-12-30
+- Status: Proposed
+- Owners: Conceal contributors
+- Related work: [slice 5.1](slices/5.1/slice.md), [packaging.md](packaging.md), branch `ci/ppa-source-packages`
+- Supersedes: none
+- Superseded by: none
+- Tags: `storage`
+
+#### Context
+
+`ack/wallet` vendored libmdbx 0.12.10 under `external/mdbx`. This tree should not carry that vendor directory. The official amalgamated 0.14.4 archive is published with SHA256SUMS.
+
+#### Decision
+
+Add `cmake/mdbx.cmake`:
+
+- `MDBX_VERSION 0.14.4`
+- `MDBX_URL https://libmdbx.dqdkfa.ru/release/libmdbx-amalgamated-${MDBX_VERSION}.tar.xz`
+- `MDBX_SHA256 0dd6bf6048d5d208bc20d325cf93c8f88beda95802e9e3aa7958346611c36922`
+
+Sources, in order: `-DUSE_SYSTEM_MDBX=ON` (off by default, requires >= 0.14) → `-DMDBX_SOURCE_ARCHIVE=<path>` (hash still checked; for offline/PPA builds) → configure-time `file(DOWNLOAD <MDBX_URL> <path> EXPECTED_HASH SHA256=<MDBX_SHA256>)`, then `execute_process(COMMAND ${CMAKE_COMMAND} -E tar xJf ...)` into the build directory. A hash mismatch is fatal.
+
+Build a first-party static target from the extracted amalgamated sources with `MDBX_BUILD_TOOLS=OFF`. Do not use libmdbx's `CMakeLists.txt`. No `external/mdbx` in the repository. `cmake_minimum_required(VERSION 3.5)` is unchanged.
+
+Follow-ups: the PPA must ship the archive in the source package; cache it in CI under a key that includes `MDBX_SHA256`; upgrading means changing version and hash in one commit, with a docs note.
+
+The archive `VERSION.json` names commit `716ce9d5`. The GitHub mirror tag `v0.14.4` peels to `a032e40c`. The SHA256SUMS hash matches, so this is treated as mirror rewriting, not a blocker.
+
+#### Rationale
+
+`cmake/Unbound.cmake` already hash-pins third-party downloads with `ExternalProject_Add(... URL_HASH SHA256=...)`, which works on CMake 3.5. libmdbx uses the same hash-pinned idea at configure time: `file(DOWNLOAD ... EXPECTED_HASH SHA256=...)` and `cmake -E tar`, then a first-party static target from the extracted amalgamated sources. `MDBX_SOURCE_ARCHIVE` keeps PPA and offline builds possible.
+
+#### Consequences
+
+- Configure needs either a system libmdbx ≥ 0.14, a local archive, or network access to the official tarball.
+- Hash mismatch fails the configure.
+- `cmake_minimum_required(VERSION 3.5)` stays. `file(DOWNLOAD)` with `EXPECTED_HASH` is documented for CMake 3.5.
+
+#### Compatibility impact
+
+Build-time only. No chain-format change from the library bump itself; the on-disk MDBX schema is DEC-0023.
+
+#### Evidence
+
+Checked 2026-12-30: SHA256SUMS and the downloaded tarball both hash to `0dd6bf6048d5d208bc20d325cf93c8f88beda95802e9e3aa7958346611c36922`. Archive `VERSION.json` `git_commit` is `716ce9d5ae5458fa1de44097dc6e8f80ed1e4809`. GitHub `refs/tags/v0.14.4^{}` is `a032e40c1c06eaf695a163cfc32d4a01ffb8b26c`.
+
+#### Open questions
+
+None. `cmake_minimum_required(VERSION 3.5)` is unchanged.
+
+#### Documentation impact
+
+- [slices/5.1/slice.md](slices/5.1/slice.md), later [packaging.md](packaging.md) on the PPA follow-up.
+- This entry. Last updated 2026-12-30 because the download path is configure-time `file(DOWNLOAD)` plus `cmake -E tar` on CMake 3.5.
+
+---
+
+### DEC-0026: Rust enters through slice 5.11 migration tooling
+
+- Date: 2026-12-30
+- Status: Proposed
+- Owners: Conceal contributors
+- Related work: [slice 5.11](slices/5.11/slice.md), [slice 5.1](slices/5.1/slice.md), [binary-naming.md](binary-naming.md)
+- Supersedes: none
+- Superseded by: none
+- Tags: `storage`, `rollout`
+
+#### Context
+
+Slice 5.1 stays C++11. The migration GUI on `ack/wallet` was wxWidgets (`BUILD_MIGRATION_GUI`). The replacement GUI is Tauri and needs a first Rust foothold that the PPA can still skip.
+
+#### Decision
+
+Rust is not used in 5.1. It arrives in 5.11:
+
+- `conceal-migrate` remains a C++ CLI, built with the daemon. The name matches [binary-naming.md](binary-naming.md).
+- Tauri GUI under `rust/migrate-gui` runs `conceal-migrate` as a process and reads JSON progress. No C++ link.
+- Proposed plumbing: Cargo workspace `rust/`, `rust-toolchain.toml`, `cargo fmt`, clippy and test in CI, and `WITH_RUST` (off by default).
+
+Later possible Rust work: 5.3, 5.4 (ratatui concealcli, long-term), and the PQ track.
+
+#### Rationale
+
+A process boundary keeps the GUI off the C++ storage code. `WITH_RUST` off lets package builds proceed without a Rust toolchain.
+
+#### Consequences
+
+- First Rust appears in this repository in 5.11, not 5.1.
+- wxWidgets and `BUILD_MIGRATION_GUI` are not brought over.
+
+#### Compatibility impact
+
+Default C++ builds stay as they are when `WITH_RUST` is off. Operators who want the GUI need the Rust toolchain or a packaged GUI artifact (open).
+
+#### Evidence
+
+Owner decision 2026-12-30. `ack/wallet` GUI binary was `conceald-migrate-gui` with `BUILD_MIGRATION_GUI` default ON.
+
+#### Open questions
+
+- Whether the GUI is built from CMake (Corrosion) or by Cargo alone.
+
+#### Documentation impact
+
+- [slices/5.11/slice.md](slices/5.11/slice.md), [roadmap.md](roadmap.md).
+- This entry. Last updated 2026-12-30 because slice 5.11 opened.
 
 ---

@@ -1,7 +1,7 @@
 # Slice 5.07 — Recover corrupt local blockchain storage
 
 - **Status:** done 2026-12-30. Opened 2026-12-29. Upstream gate: owner verified truncated `blocks.dat` and truncated `blockindexes.dat` on Windows 10 Home with CI artifact 6.8.1 affbf707 ([progress.md](progress.md)).
-- **Last updated:** 2026-12-30, because Windows truncated-file repair was verified on the CI artifact ([progress.md](progress.md)). Earlier the same day: slice closed in the roadmap; [DEC-0021](../../DECISIONS.md#dec-0021-classic-blockchain-storage-is-repaired-automatically-at-swappedvector-open) accepted; V9-era unit tests; owner mainnet validation; Chaingen temp-dir cleanup.
+- **Last updated:** 2026-12-30, because the relation to slice 5.1 now matches the MDBX-default / `--no-mdbx` plan and names `conceal-migrate` as the classic reader ([slice 5.1](../5.1/slice.md), [slice 5.11](../5.11/slice.md)). Earlier the same day: Windows truncated-file repair was verified on the CI artifact ([progress.md](progress.md)); slice closed in the roadmap; [DEC-0021](../../DECISIONS.md#dec-0021-classic-blockchain-storage-is-repaired-automatically-at-swappedvector-open) accepted; V9-era unit tests; owner mainnet validation; Chaingen temp-dir cleanup.
 - **Fork:** no. Recovery only reads and repairs the local `SwappedVector` files at startup. Block validity, consensus, P2P, and RPC are unchanged, and blocks dropped by recovery come back through the normal sync path.
 - **Decision:** [DEC-0021](../../DECISIONS.md#dec-0021-classic-blockchain-storage-is-repaired-automatically-at-swappedvector-open) (accepted). Policy detail: [Decisions](#decisions) below.
 
@@ -29,10 +29,10 @@ None among other slices. Slice 5.06 is unrelated.
 
 **Relation to [slice 5.1](../../roadmap.md) (MDBX port): before it, as a separate slice.**
 
-- Slice 5.1 starts only after V9 activates on mainnet and ships opt-in first, so the classic files stay in use for some time. Absorbing this work into 5.1 would tie the fix to that schedule.
+- Slice 5.1 starts only after V9 activates on mainnet. MDBX is the default; `--no-mdbx` keeps the classic files, so this repair stays in use. Absorbing this work into 5.1 would have tied the fix to that schedule. The earlier "opt-in first" wording is superseded 2026-12-30 ([slice 5.1](../5.1/slice.md)).
 - The file format does not change, so this fix does not carry the rollback concern that deferred 5.1.
-- On the MDBX port branch, `src/Tools/MigrationTool.cpp` opens the classic files with the same `SwappedVector::open`. Repair lives in that open path ([DEC-0021](../../DECISIONS.md#dec-0021-classic-blockchain-storage-is-repaired-automatically-at-swappedvector-open)) so migration can run on a cleaned classic store.
-- Slice 5.1 does not gain a hard dependency on this slice. If 5.1 lands first, this slice applies only to the classic store and to the migration tool's reader.
+- [Slice 5.11](../5.11/slice.md) `conceal-migrate` opens the classic files with the same `SwappedVector::open`. Repair lives in that open path ([DEC-0021](../../DECISIONS.md#dec-0021-classic-blockchain-storage-is-repaired-automatically-at-swappedvector-open)) so migration can run on a cleaned classic store. The `ack/wallet` `MigrationTool` / `conceald-migrate` path is not the planned reader.
+- Slice 5.1 does not gain a hard dependency on this slice. This slice applies to the classic store, `--no-mdbx`, and the migration tool's reader.
 
 ## Scope
 
@@ -58,7 +58,7 @@ None among other slices. Slice 5.06 is unrelated.
 ## Out of scope
 
 - Any change to the `blocks.dat`, `blockindexes.dat`, or cache file formats.
-- The MDBX port and its migration tool (slice 5.1).
+- The MDBX port (slice 5.1) and its migration tool (slice 5.11).
 - Salvaging blocks after damage in the middle of the chain, or rejoining a chain whose start was overwritten.
 - Durability work on the write path (`fsync`, atomic cache writes) and a lock against two processes sharing one data directory. More frequent autosave would not fix torn `blocks.dat` / `blockindexes.dat` writes on sleep; see [DEC-0021](../../DECISIONS.md#dec-0021-classic-blockchain-storage-is-repaired-automatically-at-swappedvector-open).
 - The GUI dialog in conceal-desktop, such as offering a remote node.

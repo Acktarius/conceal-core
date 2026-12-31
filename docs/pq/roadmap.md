@@ -2,9 +2,9 @@
 
 The post-quantum (PQ) track for conceal-core. It lists the 25 jobs of the CCX-PQ-002 §11 roadmap as they apply to this repository, with the confidence each one can be done as written and a proposed way to raise that confidence. When a job is done, change its ⬜ to ✅ here and append a dated entry to [progress.md](progress.md). A job that fixes an algorithm, a format, a height, or a default also gets an entry in [DECISIONS.md](DECISIONS.md).
 
-This track is separate from the node roadmap in [../roadmap.md](../roadmap.md). The PQ fork uses its own height. It does not share the unscheduled height of node slices 3, 3.5, 3.6 and 4. Pruning and new chain stores come after node slice 5 (MDBX).
+This track is separate from the node roadmap in [../roadmap.md](../roadmap.md). The PQ fork uses its own height. It does not share the unscheduled height of node slices 3, 3.5, 3.6 and 4. Pruning and new chain stores come after node slice 5.1 (MDBX).
 
-Last updated: 2026-12-10, because P2-1a, P2-1b, P2-1e and the P2-1g checkpoint-signature slice now cite [arXiv 2606.07341](https://arxiv.org/html/2606.07341) for test method. No other job cites it. Earlier the same day, the track was created from the 2026-12-10 feasibility assessment of CCX-PQ-002 v0.10 against `development` at `22815c8f`. No code changed.
+Last updated: 2026-12-30, because MDBX is node slice 5.1, with migration in 5.11. Last updated earlier: 2026-12-10, because P2-1a, P2-1b, P2-1e and the P2-1g checkpoint-signature slice now cite [arXiv 2606.07341](https://arxiv.org/html/2606.07341) for test method. No other job cites it. Earlier the same day, the track was created from the 2026-12-10 feasibility assessment of CCX-PQ-002 v0.10 against `development` at `22815c8f`. No code changed.
 
 ## Sources
 
@@ -70,7 +70,7 @@ KX-1 and AU-1 are not among the §11 jobs and are not scored. They come from the
 | P2-1g | ⬜ | Signed checkpoints, authenticated peers | 2 | 50 | no | DS algorithm 13 today |
 | P2-1h | ⬜ | New deposit type | 2 | 25 | yes | After node slices 3 to 4 |
 | P2-2 | ⬜ | Testnet | 2 | 50 | testnet | After P2-1a to P2-1c |
-| P2-3 | ⬜ | Aggregation and pruning | 2 | 20 | yes | After node slice 5 |
+| P2-3 | ⬜ | Aggregation and pruning | 2 | 20 | yes | After node slice 5.1 |
 | P3-1 | ⬜ | External audit(s) | 3 | 55 | no | Audit in slices |
 | P3-2 | ⬜ | Bug bounty | 3 | 75 | no | Testnet first, value caps |
 | P4-1 | ⬜ | Fork activation, turnstile, supply invariant | 4 | 40 | yes | [DEC-PQ-0006](DECISIONS.md#dec-pq-0006-consensus-minimum-ring-size-for-legacy-spends) |
@@ -203,7 +203,7 @@ Each job lists the plan intent, the current confidence, a proposed solution, and
 
 - **Plan:** hash-based STARK membership over per-denomination note trees, nullifiers replacing key images, public sum check (§7.1.1).
 - **Today:** needs a verifier inside `Blockchain::check_tx_inputs`, note trees, a nullifier set beside `m_spent_keys`, and reorg handling. No verifier library for a C++11 build. No audited circuit.
-- **Proposed:** keep the verifier behind a narrow C ABI selected by `crypto_suite_id`, so it can be swapped. Ship nullifier set and tree storage first with test vectors and reorg tests; the verifier last. Storage on MDBX after node slice 5.
+- **Proposed:** keep the verifier behind a narrow C ABI selected by `crypto_suite_id`, so it can be swapped. Ship nullifier set and tree storage first with test vectors and reorg tests; the verifier last. Storage on MDBX after node slice 5.1.
 - **To reach 88:** P1-1 at 88; a verifier library callable from C++11 with a licence compatible with [DEC-PQ-0005](DECISIONS.md#dec-pq-0005-licence-of-pq-code-in-conceal-core); an audit plan; a per-block verifier cost budget measured; reorg tests.
 
 ### P2-1d. Keys from the same 25-word seed — 55
@@ -255,8 +255,8 @@ Each job lists the plan intent, the current confidence, a proposed solution, and
 ### P2-3. Aggregation and pruning — 20
 
 - **Plan:** mandatory recursive block-level proof aggregation; prune individual proofs after a finality depth (§7.3).
-- **Today:** needs recursive STARKs, a block field (`Block` has none), and a pruning store. Storage is `blocks.dat` SwappedVector; MDBX is node slice 5.
-- **Proposed:** measure recursion in P1-1. Block field defined with DEC-PQ-0007. Pruning only after node slice 5.
+- **Today:** needs recursive STARKs, a block field (`Block` has none), and a pruning store. Storage is `blocks.dat` SwappedVector; MDBX is node slice 5.1.
+- **Proposed:** measure recursion in P1-1. Block field defined with DEC-PQ-0007. Pruning only after node slice 5.1.
 - **To reach 88:** recursion support and cost measured; block format DEC; miner and pool workflow; trust model for pruned nodes.
 
 ### P3-1. External audit(s) — 55

@@ -20,7 +20,7 @@ renames (GUI builds cryptonote sources into a private static lib; no
 `add_subdirectory` of Core executable CMake). Still documentation only;
 DEC-0002 remains Proposed.
 
-Last updated because: 2026-11-04 (implementation) — the maintainer chose a hard
+Last updated because: 2026-12-30 — slice 5.11 proposes a new CLI `conceal-migrate`, which follows the accepted `conceal-` kebab-case pattern. It is not shipped yet. `ack/wallet` `conceald-migrate` is not reused. Earlier: 2026-11-04 (implementation) — the maintainer chose a hard
 rename in 6.7.6 with **no legacy names** in packages, tarballs, or zips; CMake
 targets and `OUTPUT_NAME`s changed; default logs moved to the data directory
 as `conceal-daemon.log` / `conceal-wallet.log` / `conceal-walletd.log`;
