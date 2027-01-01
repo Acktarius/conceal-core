@@ -1,7 +1,7 @@
 # Slice 5.09 — One block-pop path for reorg and rollback
 
-- **Status:** open. Opened 2026-12-31. Documentation only; no source or test change yet.
-- **Last updated:** 2026-12-31, because the owner set one delivery workflow for every slice (red, third-party agent code, green, lint, orchestrator verification, human review, human commit and push). Earlier, 2026-12-31: because the slice opened after a review of rollback handling for [slice 5.1](../5.1/slice.md), prompted by nullcrypto's note that rollback was where `ack/wallet` MDBX went wrong.
+- **Status:** open. Opened 2026-12-31. Step 1 red tests checked 2027-01-01: tests 1 and 4 fail on the current code. Waiting for owner approval before Step 2. No production code change yet.
+- **Last updated:** 2027-01-01, because Step 1 ran `BlockchainRollback.*` on the current code and recorded the pre-fix results in [progress.md](progress.md). Earlier, 2026-12-31: because the owner approved the Step 0 helper design, recorded that rollback never returns transactions to the pool, and split the test plan into red tests 1 and 4 and guard tests 2, 3, and 5. Earlier the same day: because Step 0 compared `popBlock` and `removeLastBlock` and recorded the helper design in [progress.md](progress.md). Earlier the same day: because the owner set one delivery workflow for every slice (red, third-party agent code, green, lint, orchestrator verification, human review, human commit and push). Earlier, 2026-12-31: because the slice opened after a review of rollback handling for [slice 5.1](../5.1/slice.md), prompted by nullcrypto's note that rollback was where `ack/wallet` MDBX went wrong.
 - **Fork:** no. Local index consistency after a pop. Block validity, consensus rules, P2P, and RPC are unchanged.
 - **Decision:** none yet. A DEC entry is added only if the fix changes behaviour beyond restoring consistency.
 
@@ -35,9 +35,11 @@ After a rollback, `m_depositIndex` keeps one entry per removed block, so deposit
 
 ## Scope
 
-1. One private helper that undoes every index for the top block. `popBlock` calls it with "return transactions to pool"; `removeLastBlock` calls it without.
-2. Keep every call site and public signature.
-3. clang-format and clang-tidy on the touched functions only.
+1. One private helper `popTopBlock(bool returnTxsToPool)` that undoes every index for the top block. Hash comes from `get_block_hash(m_blocks.back().bl)`. Deposit pop, then `m_blocks.pop_back()`, then detector `blockPopped()`. No init flag.
+2. `popBlock` (reorg only) calls the helper with `returnTxsToPool = true`. `removeLastBlock` calls it with `false`.
+3. **Pool decision (owner, 2026-12-31):** startup checkpoint rollback and `rollback_chain` never return the removed transactions to the pool, whatever the checkpoint's age. Those transactions left the main chain on purpose. Putting them back would make a rewind look like a reorg and could re-admit spends the operator meant to drop. Only a reorg returns transactions, because the displaced segment may still be mined again.
+4. Keep every call site and public signature.
+5. clang-format and clang-tidy on the touched functions only.
 
 ## Out of scope
 
@@ -47,19 +49,31 @@ After a rollback, `m_depositIndex` keeps one entry per removed block, so deposit
 
 ## Test plan
 
-1. **Regression, fails today.** Push N blocks that include a deposit, call `rollbackBlockchainTo(K)`, and compare `DepositIndex` totals (`fullDepositAmount`, amount and interest at the top height) with a chain pushed straight to K. Must fail with the fix disabled.
-2. **Parity.** After `rollbackBlockchainTo(K)` and after a reorg to the same height, every index (spent keys, outputs, tx map, timestamp, generated transactions, deposit index) matches a chain pushed straight to K.
-3. **Upgrade detectors.** Rollback across an upgrade height leaves detector state equal to a chain pushed straight to K.
-4. **Suites.** `UnitTests` locally with a throwaway `HOME`; `CoreTests` as recorded in [slice 5.0](../5.0/slice.md#test-facts) and 5.07.
+The deposit in the fixture lands above K, so the rollback removes it. Tests use the real `Blockchain` / `core` with a temporary data dir. Do not mock the rollback.
+
+**Red tests** (must fail on the current code):
+
+1. Push N blocks that include a deposit, call `rollbackBlockchainTo(K)`, and compare `DepositIndex` totals (`fullDepositAmount`, amount and interest at the top height) with a chain pushed straight to K.
+4. Rollback, `storeCache` through `deinit`, reload through `init`, and the deposit index (including `blockCount`, observed through `fullDepositAmount` and amount/interest at heights above K) equals the chain pushed straight to K.
+
+**Guard tests** (may pass before the fix; keep them; record the pre-fix result):
+
+2. After `rollbackBlockchainTo(K)` and after a reorg to the same height, every index (spent keys, outputs, tx map, timestamp, generated transactions, deposit index) matches a chain pushed straight to K. Also show that the timestamp-index entry for a removed block is gone when looked up by that block's timestamp, so the pop still uses the same hash as `get_block_hash` (today rollback uses `getBlockIdByHeight`).
+3. Rollback across an upgrade height leaves detector state equal to a chain pushed straight to K.
+5. Init-time checkpoint rollback, with detectors not yet initialised, leaves the chain and deposit index consistent with the kept prefix.
+
+**Suites.** `UnitTests` locally with a throwaway `HOME`; `CoreTests` as recorded in [slice 5.0](../5.0/slice.md#test-facts) and 5.07.
 
 ## Done so far
 
 - 2026-12-31: slice opened. Both pop paths, their callers, and the `ack/wallet` storage pop recorded ([progress.md](progress.md)). No code yet.
+- 2026-12-31: Step 0 compared the two pop paths, the three `rollbackBlockchainTo` contexts, cache persistence of `m_depositIndex`, and `InvestmentIndex`. Helper design is in [progress.md](progress.md). Waiting for owner approval before tests.
+- 2026-12-31: owner approved Step 0. Scope records the pool decision. Test plan splits red tests 1 and 4 from guard tests 2, 3, and 5.
 
 ## Done when
 
-- [ ] Regression test 1 fails without the fix and passes with it.
-- [ ] Parity and detector tests pass.
+- [ ] Red tests 1 and 4 fail without the fix and pass with it.
+- [ ] Guard tests 2, 3, and 5 pass; [progress.md](progress.md) records whether each one passed before the fix.
 - [ ] `UnitTests` and `CoreTests` results recorded in [progress.md](progress.md).
 - [ ] The roadmap Status row is ticked.
 
