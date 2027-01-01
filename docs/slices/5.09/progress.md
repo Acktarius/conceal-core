@@ -231,6 +231,8 @@ Suite: 5 tests, 1 passed, 4 failed, 4640 ms. No crash, no setup `ASSERT` failure
 
 Red **Done when** half is met: tests 1 and 4 fail without the fix. They have not been rerun with a fix. Guards 2 and 5 do not pass before the fix; that pre-fix result is recorded here. Full `UnitTests` and `CoreTests` were not run in this step.
 
+The test file was later committed as `ccc7d1f5`.
+
 ### Live result
 
 None. Unit run only.
@@ -238,3 +240,129 @@ None. Unit run only.
 ### Next
 
 Owner reviews Step 1. Step 2 is the `popTopBlock` fix, written by Opus after approval. Do not start Step 2 until that approval.
+
+## 2027-01-01 — Step 2: pop helper
+
+The working tree now has private `popTopBlock(bool returnTxsToPool)`. `popBlock` calls it with `true`. `removeLastBlock` calls it with `false`. After that change, the owner reran the rollback tests: all five pass.
+
+### Lint
+
+clang-format on the changed ranges left the files unchanged. clang-tidy on `Blockchain.cpp` reported no finding inside `popTopBlock`, `popBlock`, or `removeLastBlock`.
+
+Commands:
+
+```text
+git clang-format --diff HEAD -- src/CryptoNoteCore/Blockchain.cpp src/CryptoNoteCore/Blockchain.h
+clang-format --dry-run --Werror --lines=3217:3254 --lines=3620:3626 src/CryptoNoteCore/Blockchain.cpp
+clang-format --dry-run --Werror --lines=381:382 src/CryptoNoteCore/Blockchain.h
+clang-tidy -p build --quiet src/CryptoNoteCore/Blockchain.cpp
+```
+
+Findings outside those functions were ignored. No build and no test run in this lint step.
+
+### Checks
+
+Owner ran, after the `popTopBlock` change:
+
+```text
+HOME=$(mktemp -d) build/tests/unit_tests --gtest_filter='BlockchainRollback.*'
+```
+
+Result: 5/5 pass.
+
+Full `UnitTests` with `--gtest_filter='-DnsCheckpointTxt.*'` (DNS tests skipped: they need live network and hang). Baseline with the fix stashed: 209 failed. With the fix: 205 failed, 18 disabled. Diff of the sorted FAILED lists: the only difference is the four `BlockchainRollback` tests 1, 2, 4, and 5, which fail on the baseline and pass with the fix. No new failures. The 205 are pre-existing and out of scope for this slice.
+
+| # | Test | Role | Before fix | After fix |
+| --- | --- | --- | --- | --- |
+| 1 | `BlockchainRollback.RollbackRemovesDepositsAboveTheKeptHeight` | red | FAIL | PASS |
+| 2 | `BlockchainRollback.RollbackAndReorgLeaveTheSameIndexesAsAStraightChain` | guard | FAIL | PASS |
+| 3 | `BlockchainRollback.RollbackAcrossAnUpgradeHeightKeepsBlockVersions` | guard | PASS | PASS |
+| 4 | `BlockchainRollback.RolledBackDepositsStayRemovedAfterReload` | red | FAIL | PASS |
+| 5 | `BlockchainRollback.InitRollsBackToTheLastValidCheckpoint` | guard | FAIL | PASS |
+
+`CoreTests` is not recorded yet.
+
+### Next
+
+CoreTests, then owner review and commit.
+
+## 2027-01-01 — Slice closed
+
+`popTopBlock` is the one pop path. Owner `CoreTests` after the change: 105 run, 0 failures. The default data directory `blocks.dat` checksum, size, and mtime were unchanged. Slice 5.09 is closed.
+
+### What changed
+
+- Documentation only in this close step. The helper, tests, and lint stay as recorded in the Step 2 entry.
+
+### Checks
+
+Owner ran, after the `popTopBlock` change:
+
+```text
+cmake --build build --target CoreTests -j14
+HOME=$(mktemp -d) build/tests/core_tests --generate_and_play_test_data
+```
+
+Result: 105 run, 0 failures.
+
+The default data directory `blocks.dat` checksum and size/mtime were unchanged before and after. The data dir is a `createSecureTempDirectory` temp dir via `Chaingen.h` `do_replay_events`.
+
+UnitTests (owner, Step 2): `BlockchainRollback.*` 5/5 pass. Full suite with DNS tests skipped (`-DnsCheckpointTxt.*`): 205 pre-existing failures vs 209 on the baseline with the fix stashed. The only difference is the four rollback tests 1, 2, 4, and 5. No new failures.
+
+**Done when** now has UnitTests and CoreTests recorded, and the roadmap Status row ticked.
+
+### Live result
+
+See the live trial entry below.
+
+### Next
+
+Cache-load deposit-index size check stays a follow-up for slice 5.1 / 5.12.
+
+## 2027-01-01 — Live trial on copies of mainnet data
+
+Rollback on the fixed binary keeps the deposit index correct on mainnet data, across a restart and a re-sync. The old binary left the total stale.
+
+### What changed
+
+- No source or test change. Owner ran the daemon on copies of the owner's data directory. The default data directory was never opened.
+
+### Checks
+
+Setup:
+
+- Test copy `conceal-rbtest` and reference copy `conceal-rbref`, each made with `cp -a` from the owner's data directory at tip 2226561.
+- Both daemons offline: test on `--p2p-bind-port 15100 --rpc-bind-port 16100`, reference on `15200` / `16200`, both with `--hide-my-port`. Reference with `--add-exclusive-node 127.0.0.1:1` (no peers). Test with `127.0.0.1:1` for the rollback, then `127.0.0.1:15200` to sync from the reference only.
+- Values read with `curl -s localhost:<rpc>/getinfo` (`height` is the block count, top block + 1; `full_deposit_amount`).
+
+`full_deposit_amount` is the net locked amount: each block adds its deposit outputs (`MultisignatureOutput`, `term > 0`) and subtracts spent deposit inputs (`Blockchain.cpp`, `pushBlock` path before `m_depositIndex.pushBlock`). A rollback can move it up or down.
+
+| Run | Binary | Step | Top block | `full_deposit_amount` |
+| --- | --- | --- | --- | --- |
+| A | old (`315fa507`, built 2026-12-31, before the fix) | `rollback_chain 2226540` | 2226540 | 11942641196725 |
+| A | old | `rollback_chain 2224561` | 2224561 | 11942641196725 (stale, unchanged) |
+| B | fixed | tip | 2226561 | 11942641196725 |
+| B | fixed | `rollback_chain 2224561` | 2224561 | 11972790196725 |
+| B | fixed | `rollback_chain 2220561` | 2220561 | 11362609196725 |
+| B | fixed | `rollback_chain 2200561` | 2200561 | 11624600196725 |
+| B | fixed | `exit`, restart (cache reload) | 2200561 | 11624600196725 (unchanged) |
+| C | fixed, fresh copy | `rollback_chain 2224561` | 2224561 | 11972790196725 (same as B) |
+| C | fixed | `exit`, restart, sync 2000 blocks from reference | 2226561 | 11942641196725 (equals the original tip) |
+
+Run A is the live form of red test 1. Run B's restart is the live form of red test 4 at the kept height. Run C's sync-back is the live form of test 4's replay: the total returns to the original value, so removed deposits are not counted twice.
+
+Run A used a daemon binary that predated the fix; only the test targets had been rebuilt. Run B and C used `cmake --build build --target conceal-daemon` after the fix.
+
+### Live result
+
+Pass. Rollback, restart, and re-sync on mainnet data agree with the unit and core tests.
+
+Setup notes for the next live trial:
+
+- Two copies of one data directory share `p2pstate.bin`, so both daemons have the same peer ID. The handshake then drops as "connection to self" (`NetNode.cpp` `handshake`, logged at TRACE; DEBUG shows only "Failed to HANDSHAKE"). Delete `p2pstate.bin` in the second copy.
+- Sync between two local daemons above the last hardcoded checkpoint ran at about 45–100 blocks per minute (full validation). A 2000-block rollback took about 30 minutes to re-sync; 26000 blocks would take hours.
+- Rebuild `conceal-daemon`, not only the test targets, before a live trial.
+
+### Next
+
+Owner review of the diff, then commit and push. Cache-load deposit-index size check stays a follow-up for slice 5.1 / 5.12.

@@ -3214,26 +3214,24 @@ namespace cn
     return true;
   }
 
-  void Blockchain::popBlock(const crypto::Hash &blockHash)
-  {
-    if (m_blocks.empty())
-    {
+  bool Blockchain::popTopBlock(bool returnTxsToPool) {
+    if (m_blocks.empty()) {
       logger(ERROR, BRIGHT_RED) << "Attempt to pop block from empty blockchain.";
-
-      return;
+      return false;
     }
 
-    std::vector<Transaction> transactions(m_blocks.back().transactions.size() - 1);
-    for (size_t i = 0; i < m_blocks.back().transactions.size() - 1; ++i)
-    {
-      transactions[i] = m_blocks.back().transactions[1 + i].tx;
-    }
+    if (returnTxsToPool) {
+      std::vector<Transaction> transactions(m_blocks.back().transactions.size() - 1);
+      for (size_t i = 0; i < m_blocks.back().transactions.size() - 1; ++i) {
+        transactions[i] = m_blocks.back().transactions[1 + i].tx;
+      }
 
-    saveTransactions(transactions, m_blocks.back().height);
+      saveTransactions(transactions, m_blocks.back().height);
+    }
 
     popTransactions(m_blocks.back(), getObjectHash(m_blocks.back().bl.baseTransaction));
 
-    m_timestampIndex.remove(m_blocks.back().bl.timestamp, blockHash);
+    m_timestampIndex.remove(m_blocks.back().bl.timestamp, get_block_hash(m_blocks.back().bl));
     m_generatedTransactionsIndex.remove(m_blocks.back().bl);
 
     m_depositIndex.popBlock();
@@ -3247,6 +3245,12 @@ namespace cn
     m_upgradeDetectorV4.blockPopped();
     m_upgradeDetectorV7.blockPopped();
     m_upgradeDetectorV8.blockPopped();
+
+    return true;
+  }
+
+  void Blockchain::popBlock(const crypto::Hash& /*blockHash*/) {
+    popTopBlock(true);
   }
 
   bool Blockchain::pushTransaction(BlockEntry &block, const crypto::Hash &transactionHash, TransactionIndex transactionIndex)
@@ -3613,26 +3617,12 @@ namespace cn
     }
   }
 
-  bool Blockchain::removeLastBlock()
-  {
-    if (m_blocks.empty())
-    {
-      logger(ERROR, BRIGHT_RED) << "Attempt to pop block from empty blockchain.";
-      return false;
+  bool Blockchain::removeLastBlock() {
+    if (!m_blocks.empty()) {
+      logger(DEBUGGING) << "Removing last block with height " << m_blocks.back().height;
     }
 
-    logger(DEBUGGING) << "Removing last block with height " << m_blocks.back().height;
-    popTransactions(m_blocks.back(), getObjectHash(m_blocks.back().bl.baseTransaction));
-
-    crypto::Hash blockHash = getBlockIdByHeight(m_blocks.back().height);
-    m_timestampIndex.remove(m_blocks.back().bl.timestamp, blockHash);
-    m_generatedTransactionsIndex.remove(m_blocks.back().bl);
-
-    m_blocks.pop_back();
-    m_blockIndex.pop();
-
-    assert(m_blockIndex.size() == m_blocks.size());
-    return true;
+    return popTopBlock(false);
   }
 
   bool Blockchain::getLowerBound(uint64_t timestamp, uint64_t startOffset, uint32_t &height)

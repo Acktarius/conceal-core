@@ -414,3 +414,23 @@ Not bumped (historical / unrelated): slice progress notes that cite a `6.8.0` te
 ### Next
 
 - Commit version bump, tag when ready, push and run release packaging workflows.
+
+## 2027-01-01 — Slice 5.09 — One block-pop path for reorg and rollback
+
+Status: closed. No fork. Detail in [slices/5.09/slice.md](slices/5.09/slice.md) and [slices/5.09/progress.md](slices/5.09/progress.md). `popBlock` and `removeLastBlock` share private `popTopBlock`. Rollback now pops the deposit index and upgrade detectors. Only reorg returns transactions to the pool.
+
+### What changed
+
+- Private `popTopBlock(bool returnTxsToPool)` in `Blockchain.cpp` / `Blockchain.h`.
+- Regression tests `BlockchainRollback.*` in `tests/UnitTests/TestBlockchainRollback.cpp`.
+
+### Checks
+
+- Owner: `BlockchainRollback.*` 5/5 pass after the helper.
+- Owner: full UnitTests with DNS tests skipped: 205 pre-existing failures vs 209 on the stashed baseline; only the four rollback tests differ.
+- Owner: `CoreTests` 105 run, 0 failures. Default data directory `blocks.dat` checksum, size, and mtime unchanged.
+- Owner: live trial on copies of mainnet data. Old binary left `full_deposit_amount` stale after `rollback_chain 2224561`; fixed binary changed it, kept it across a restart, and returned it to the original 11942641196725 after a 2000-block re-sync.
+
+### Next
+
+- Cache-load deposit-index size check stays a follow-up for slice 5.1 / 5.12.

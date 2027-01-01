@@ -378,6 +378,8 @@ namespace cn
     bool pushBlock(const Block &blockData, const crypto::Hash &id, block_verification_context &bvc, uint32_t height);
     bool pushBlock(const Block &blockData, const std::vector<Transaction> &transactions, const crypto::Hash &id, block_verification_context &bvc);
     bool pushBlock(const BlockEntry &block);
+    // Undoes every index for the top block. The caller holds m_blockchain_lock.
+    bool popTopBlock(bool returnTxsToPool);
     void popBlock(const crypto::Hash &blockHash);
     bool pushTransaction(BlockEntry &block, const crypto::Hash &transactionHash, TransactionIndex transactionIndex);
     void popTransaction(const Transaction &transaction, const crypto::Hash &transactionHash);
