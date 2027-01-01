@@ -1,6 +1,7 @@
 # Slice 6.0 — AI relay advertisements
 
 - **Status:** open. Opened 2026-12-30. No code yet.
+- **Last updated:** 2026-12-31, because the owner set one delivery workflow for every slice (red, third-party agent code, green, lint, orchestrator verification, human review, human commit and push).
 - **Fork:** no. Discovery and RPC only. Consensus, chain storage, and the TCP/Levin peer session stay as they are.
 - **Decision:** none yet. Open choices are listed below and are not written as `DEC-XXXX` until they are confirmed.
 
@@ -103,6 +104,17 @@ ctest --test-dir build -R '^UnitTests$' --output-on-failure
 - [ ] Loopback `/registerairelay` and `/getairelays`; both stay off unless the existing discovery enable flag is set.
 - [ ] TCP P2P, Levin handshake, and provider discovery v1 unchanged. No UDP listener in this slice.
 - [ ] Provider adverts still carry no host IP. Relay advertisement v1 omits reachability.
-- [ ] Lint and format on new and changed lines.
 - [ ] `UnitTests` and the daemon build recorded in [progress.md](progress.md).
 - [ ] Open decisions above listed in this file; no new `DEC-XXXX` until those choices are confirmed.
+
+### Delivery workflow
+
+Every step is required, in this order. Record each in [progress.md](progress.md).
+
+- [ ] **Red:** the tests for this slice are written first and fail without the change.
+- [ ] **Code:** the change is written by a third-party coding agent, not by the orchestrator.
+- [ ] **Green:** the same tests pass with the change, and the suites named above pass.
+- [ ] **Lint:** clang-format and clang-tidy are clean on new first-party files and on touched lines.
+- [ ] **Orchestrator verification:** the orchestrator (Perplexity Computer or the Cursor agent) reruns the tests and lint and checks the diff against this slice's scope.
+- [ ] **Human review** of the diff.
+- [ ] **Commit and push by a human**, after that review.

@@ -1,9 +1,10 @@
 # Slice 5.1 — MDBX blockchain storage
 
 - **Status:** open. Opened 2026-12-30. Documentation only; no source, CMake, or test change yet.
-- **Last updated:** 2026-12-30, because a corrective pass recorded the CMake 3.5 download path, MDBX runtime settings, the measurement plan, and the unverified checkpoint-file path. Earlier the same day the slice opened with the owner decisions below, the `origin/ack/wallet` MDBX references, and the test plan. Migration tooling is [slice 5.11](../5.11/slice.md). Persisted secondary indexes are [slice 5.12](../5.12/slice.md).
+- **Last updated:** 2026-12-31, because a startup measurement on mainnet height 2,226,561 showed that rebuilding the secondary indexes takes about 8 minutes, so the owner moved [slice 5.12](../5.12/slice.md) (persisted indexes) into the same release as 5.1. Earlier the same day, because the owner set one delivery workflow for every slice (red, third-party agent code, green, lint, orchestrator verification, human review, human commit and push). Earlier, 2026-12-31: because the owner closed the open questions one at a time: exit codes `64`–`68`, on-disk names `blockchain-mdbx/blocks.mdbx`, `meta` fields, geometry sized from a measured `ack/wallet` database, durable commits with bounded sync batches, scoped transactions with `MDBX_TXN_CHECKOWNER` on, the refused-volume message, backend selection in `CoreConfig`, the walletd `core.init` check, and a storage pop that mirrors the push, built on new [slice 5.09](../5.09/slice.md). Earlier, on 2026-12-30, a corrective pass recorded the CMake 3.5 download path, MDBX runtime settings, the measurement plan, and the unverified checkpoint-file path. Earlier the same day the slice opened with the owner decisions below, the `origin/ack/wallet` MDBX references, and the test plan. Migration tooling is [slice 5.11](../5.11/slice.md). Persisted secondary indexes are [slice 5.12](../5.12/slice.md).
 - **Fork:** no. Chain bytes, consensus rules, P2P, and RPC stay the same. Local storage layout changes.
-- **Decision:** Proposed [DEC-0022](../../DECISIONS.md#dec-0022-storage-interface-beside-a-whole-blockchaincpp), [DEC-0023](../../DECISIONS.md#dec-0023-mdbx-keys-are-big-endian-and-use-the-default-byte-order-comparator), [DEC-0024](../../DECISIONS.md#dec-0024---no-mdbx-startup-matrix-and-legacy-data-refusal), [DEC-0025](../../DECISIONS.md#dec-0025-libmdbx-0144-download-and-hash-policy). Owner-agreed policy is recorded under [Decisions](#decisions). The DEC entries stay Proposed until the owner accepts them.
+- **Decision:** Proposed [DEC-0022](../../DECISIONS.md#dec-0022-storage-interface-beside-a-whole-blockchaincpp), [DEC-0023](../../DECISIONS.md#dec-0023-mdbx-keys-are-big-endian-and-use-the-default-byte-order-comparator), [DEC-0024](../../DECISIONS.md#dec-0024---no-mdbx-startup-matrix-and-legacy-data-refusal), [DEC-0025](../../DECISIONS.md#dec-0025-libmdbx-0144-download-and-hash-policy), [DEC-0027](../../DECISIONS.md#dec-0027-mdbx-runtime-settings-and-storage-failure-reporting). Owner-agreed policy is recorded under [Decisions](#decisions). The DEC entries stay Proposed until the owner accepts them.
+- **On disk:** `<data-dir>/blockchain-mdbx/blocks.mdbx` and `blocks.mdbx-lck` (testnet: `<data-dir>/testnet/blockchain-mdbx/`).
 
 ## Goal
 
@@ -17,6 +18,7 @@ Migration of an existing classic data directory is [slice 5.11](../5.11/slice.md
 
 - Slice 5.05 (clang-tidy cleanup of `Core.cpp`, `Daemon.cpp`, `DaemonCommandsHandler.cpp`, `CryptoNoteProtocolHandler.cpp`). Slice 5.05 follows 5.0.
 - Slice 0: the empty-index lookup behavior stays.
+- [Slice 5.09](../5.09/slice.md): one block-pop path for reorg and rollback. The storage pop in this slice is built on it.
 - Slice 5.07 is already closed. It is not a hard dependency of 5.1. `--no-mdbx` and the 5.11 reader both use the repaired `SwappedVector` open path.
 
 **Sequencing (kept from 2026-12-15):** start implementation only after V9 has activated on mainnet. The V9 release is a mandatory upgrade. Shipping a storage migration in that same release would give operators a reason to delay, would block rollback to the previous binary, and would make an activation failure harder to attribute. MDBX ships later as a non-fork release. The earlier "opt-in first" wording is superseded: MDBX is the default, and `--no-mdbx` keeps the classic files ([DEC-0024](../../DECISIONS.md#dec-0024---no-mdbx-startup-matrix-and-legacy-data-refusal)).
@@ -32,14 +34,17 @@ Scheduled after slices 3, 3.5, 3.6, and 4 so the upgrade is not blocked on the s
    - `block_hashes`: hash → height
    - `transactions`: tx hash → height + index in block
    - `spent_key_images`: key image → height
-   - `meta`: schema version, network id, top height, migration-complete marker
-   Each block push or pop is exactly one MDBX write transaction covering all of these tables.
-4. **Indexes rebuilt at startup in 5.1.** Rebuild from stored blocks: outputs, multisig outputs, `DepositIndex`, `InvestmentIndex`, payment-id, timestamp, generated-transactions, and message indexes. Persist them later in [slice 5.12](../5.12/slice.md).
-5. **`--no-mdbx` and the startup matrix.** See [Decisions](#decisions). Never migrate, delete, or rename files automatically. No interactive prompt.
+   - `meta`: four small fixed fields, see [`meta` fields](#meta-fields). No top height and no serialized indexes.
+   A block push or pop never spans two write transactions, and a write transaction holds only whole blocks. At the tip each push or pop is its own durable transaction. While the node is behind, one transaction may hold several whole blocks (bounded; see [Durability](#durability)). No `block_headers` table and no second hash → height table: `ack/wallet` kept both and they overlapped `block_entries`.
+4. **Secondary indexes.** 5.1 rebuilds them from stored blocks when they are missing or stale; [slice 5.12](../5.12/slice.md) persists them, and 5.12 ships in the same release, so a healthy MDBX start does not rebuild. Indexes: outputs, multisig outputs, `DepositIndex`, `InvestmentIndex`, payment-id, timestamp, generated-transactions, and message indexes. The rebuild path stays as the fallback and as the reference for 5.12's lookup tests. Measured 2026-12-31 on the classic backend: a full rebuild took 487 s against 3.6 s with the sidecar caches ([progress.md](progress.md)).
+5. **`--no-mdbx` and the startup matrix.** See [Decisions](#decisions). Never migrate, delete, or rename files automatically. No interactive prompt. Backend options live in `cn::CoreConfig` so the daemon, walletd `--local`, and the conceal-desktop in-process node share one selection point; see [Backend selection](#backend-selection).
 6. **`cmake/mdbx.cmake`.** Download or locate libmdbx 0.14.4, check the hash, and build a first-party static target from the extracted amalgamated sources. `cmake_minimum_required(VERSION 3.5)` stays. No `external/mdbx` in the repository. Do not use libmdbx's `CMakeLists.txt`. `MDBX_BUILD_TOOLS=OFF`.
 7. **Lint.** Every new file written for the MDBX feature must pass clang-tidy and clang-format (the repository `.clang-tidy` / `.clang-format`). Existing files are formatted only in the parts the port touches. Downloaded libmdbx sources are excluded.
 8. **Files that stay files.** Checkpoints and the transaction pool stay files and behave identically under both backends. See [Out of scope](#out-of-scope).
 9. **Rust.** Not used in 5.1. Rust arrives in [slice 5.11](../5.11/slice.md).
+10. **Storage pop mirrors storage push.** One write transaction removes the block from `blocks`, `block_hashes`, each of its transaction hashes from `transactions`, and each input key image from `spent_key_images`. Every delete is checked; `MDBX_NOTFOUND` aborts the transaction and fails loudly, because it means the database is already inconsistent. Both pop callers reach it through the single helper from [slice 5.09](../5.09/slice.md). `ack/wallet`'s `removeCompleteBlock` skipped `spent_key_images` and `block_heights` and ignored every `mdbx_del` result (`MDBXBlockchainStorage.cpp:218-251` at `5310a9be`).
+11. **walletd `core.init` check.** `PaymentGateService.cpp:160` stops ignoring the result. On failure walletd logs the storage reason and exits with the same storage exit code as the daemon. Only the `--local` path changes. Owner kept this in 5.1 (2026-12-31) because 5.1 creates the new refuse paths.
+12. **README.** Document `--db-max-size` / `db-max-size`, the 80 % warning, and when to raise the cap.
 
 ## Out of scope
 
@@ -47,12 +52,14 @@ Scheduled after slices 3, 3.5, 3.6, and 4 so the upgrade is not blocked on the s
 - Sidechain (now in its own repository), BoltCore / BoltHttp / ClientWallet, the SPV light client, the wallet indexer or dispatcher, and GPU / OpenCL code under `src/pow/` (slices 5.2 / 5.3).
 - Supporting databases written by `ack/wallet`.
 - Vendoring `external/mdbx` 0.12.10.
-- Persisting the secondary indexes listed above (slice 5.12).
+- Persisting the secondary indexes listed above. That is slice 5.12, shipped in the same release.
 - Migration CLI, Tauri GUI, and conceal-desktop migration offer (slice 5.11).
 - Moving checkpoints into MDBX. On `development` at `32741c3c` the daemon loads compiled-in checkpoints (`Checkpoints::load_checkpoints`, `src/CryptoNoteCore/Checkpoints.cpp:162`) and DNS appends (`load_checkpoints_from_dns`, `:116`; `src/Daemon/Daemon.cpp:220-223`). `Checkpoints::load_checkpoints_from_file` (`Checkpoints.cpp:181`) has no caller in this tree, so where `~/.conceal/checkpoint.dat` is written and read is unverified. `TODO: verify`. Slice 5.1 does not change checkpoint behaviour either way. Checkpoints agreed automatically between nodes are out of scope and are not recorded in this slice.
 - Moving the transaction pool into MDBX. The pool stays `poolstate.bin`, saved at shutdown and reloaded at startup (`src/CryptoNoteCore/TransactionPool.cpp:722-778`, `src/CryptoNoteConfig.h:146`). The `ack/wallet` `pool_state` table is not ported.
 - Removing `SwappedVector`, or deciding how long `--no-mdbx` lives.
 - Rust in this slice.
+- Compaction of an MDBX file (a compacting copy). Out of scope (owner, 2026-12-31); raising `db-max-size` is the documented fix at the cap.
+- Several MDBX environments per chain (for example `blocks_1.mdbx`, `blocks_2.mdbx`). Rejected for 5.1: a write transaction covers one environment, so one block push across files would lose atomicity, and key-image and hash lookups would need every file. Follow-up idea kept: frozen, read-only segment files for old finalized ranges beside one MDBX environment for recent data (prior art: Erigon). Follow-up [slice 5.13](../5.13/slice.md).
 - GPU PoW verification offload (5.2), GPU solo mining on the node (5.3), and ratatui concealcli (5.4).
 
 ## Reference implementation (`origin/ack/wallet`)
@@ -122,15 +129,21 @@ No other co-author trailers. Every commit waits for the owner's approval.
 
 ## Decisions
 
-Owner decisions (2026-12-30). Full proposed text: DEC-0022 through DEC-0025.
+Owner decisions (2026-12-30, questions closed 2026-12-31). Full proposed text: DEC-0022 through DEC-0025 and DEC-0027.
 
 | Topic | Decision |
 | --- | --- |
 | Architecture | `Blockchain.cpp` stays whole. Storage interface beside it. Two backends, chosen at start. One binary. Keep 5.0 / 5.05 / 5.07 work. |
 | Keys | Big-endian, default comparator, no `MDBX_INTEGERKEY`. Heights 4-byte big-endian `uint32`. One helper header with unit tests. `MDBX_APPEND` on sequential block inserts. No `ack/wallet` string-key databases. |
-| Tables | `blocks`, `block_hashes`, `transactions`, `spent_key_images`, `meta`. One write transaction per push or pop. |
-| Secondary indexes | Rebuilt at startup in 5.1. Persisted in 5.12. |
-| Default backend | MDBX. `--no-mdbx` keeps SwappedVector, including 5.07 repair. Config key `no-mdbx=1`. Command-line flag wins over the config file. |
+| Tables | `blocks`, `block_hashes`, `transactions`, `spent_key_images`, `meta`. A push or pop never spans two write transactions; a transaction holds only whole blocks. |
+| On-disk names | `<data-dir>/blockchain-mdbx/blocks.mdbx` + `blocks.mdbx-lck`, opened with `MDBX_NOSUBDIR`; the daemon creates the directory. Testnet under `<data-dir>/testnet/`. |
+| `meta` | `schema_version`, `network_id`, `genesis_hash`, `migration_complete`. No top height; no large values. |
+| Exit codes | Storage range `64`–`68`, plus `StorageInitError` in `core` for in-process users. |
+| Secondary indexes | Rebuilt from blocks only when missing or stale. Persisted by slice 5.12, same release as 5.1 (owner, 2026-12-31, after the startup measurement). |
+| Release | 5.1, 5.11, and 5.12 ship together, after slice 5.09. |
+| Default backend | MDBX everywhere, including conceal-desktop. `--no-mdbx` keeps SwappedVector, including 5.07 repair. Config key `no-mdbx=1`. Command-line flag wins over the config file. Options live in `cn::CoreConfig`. |
+| Runtime | See [MDBX runtime settings](#mdbx-runtime-settings). |
+| walletd | Checks `core.init` and exits with the storage code (in 5.1). |
 | Startup matrix | See below. Distinct exit code when legacy data is found. Never migrate, delete, or rename automatically. No interactive prompt. |
 | libmdbx | 0.14.4 amalgamated tarball, SHA256 `0dd6bf6048d5d208bc20d325cf93c8f88beda95802e9e3aa7958346611c36922`. Order: `USE_SYSTEM_MDBX` (≥ 0.14, off by default) → `MDBX_SOURCE_ARCHIVE` (hash still checked) → configure-time `file(DOWNLOAD <MDBX_URL> <path> EXPECTED_HASH SHA256=<MDBX_SHA256>)`, then `execute_process(COMMAND ${CMAKE_COMMAND} -E tar xJf ...)` into the build directory. A hash mismatch is fatal. Own static target from the extracted amalgamated sources. No `external/mdbx`. `cmake_minimum_required(VERSION 3.5)` is unchanged. |
 | Lint | New MDBX files: clang-tidy and clang-format. Touched existing files: format only the port hunks. Downloaded libmdbx excluded. |
@@ -140,13 +153,27 @@ Owner decisions (2026-12-30). Full proposed text: DEC-0022 through DEC-0025.
 
 ### Startup matrix
 
-| Data directory | Flags | Result |
+| Data directory | Flags | Result | Exit |
+| --- | --- | --- | --- |
+| No chain data | default or `--no-mdbx` | Create the selected backend and sync. | — |
+| MDBX only | `--no-mdbx` | Refuse to start and explain. | `65` |
+| Legacy only (`blocks.dat` / `blockindexes.dat`) | default | Refuse to start and print three choices: (1) migrate with `conceal-migrate --data-dir <dir>`, (2) move or delete `blocks.dat` and `blockindexes.dat` and resync from block 0, (3) restart with `--no-mdbx`. | `64` |
+| Both present | default | Use MDBX only if the migration-complete marker is set; otherwise refuse as legacy only. | `64` on refuse |
+| Both present | `--no-mdbx` | Use the legacy files. | — |
+| `mdbx_blocks/` (from `ack/wallet`) and no `blockchain-mdbx/` | default | Refuse: unsupported `ack/wallet` database. Never opened. | `67` |
+| `blockchain-mdbx/` with unknown or newer `schema_version`, or wrong `network_id` / `genesis_hash` | default | Refuse to start and explain. | `67` |
+
+### Storage exit codes
+
+Today `Daemon.cpp` returns only `0` and `1`. The storage range is reserved so conceal-desktop, systemd (`RestartPreventExitStatus=64 65 66 67 68`), and scripts can tell each case apart. `core` exposes the same reason as `StorageInitError` for in-process users that never see an exit code.
+
+| Code | `StorageInitError` | Meaning |
 | --- | --- | --- |
-| No chain data | default or `--no-mdbx` | Create the selected backend and sync. |
-| MDBX only | `--no-mdbx` | Refuse to start and explain. |
-| Legacy only (`blocks.dat` / `blockindexes.dat`) | default | Refuse to start and print three choices: (1) migrate with `conceal-migrate --data-dir <dir>`, (2) move or delete `blocks.dat` and `blockindexes.dat` and resync from block 0, (3) restart with `--no-mdbx`. Exit with a distinct exit code so conceal-desktop can detect it. |
-| Both present | default | Use MDBX only if the migration-complete marker is set; otherwise refuse. |
-| Both present | `--no-mdbx` | Use the legacy files. |
+| `64` | `LegacyDataFound` | Classic files without a completed migration, default backend. |
+| `65` | `MdbxWithNoMdbx` | Only MDBX data, started with `--no-mdbx`. |
+| `66` | `RemoteVolume` | libmdbx refused the volume (`MDBX_EREMOTE`). |
+| `67` | `IncompatibleDatabase` | `ack/wallet` `mdbx_blocks/`, unknown schema, or wrong network / genesis. |
+| `68` | `MapFull` | `MDBX_MAP_FULL` or out of disk while growing the file. |
 
 `--no-mdbx` lifetime and any eventual removal of SwappedVector are a separate, later decision.
 
@@ -161,33 +188,83 @@ Owner decisions (2026-12-30). Full proposed text: DEC-0022 through DEC-0025.
 
 ## MDBX runtime settings
 
-Each item is decided or an explicit open question. No numeric geometry or durability choice is recorded yet.
+All items decided 2026-12-31 ([DEC-0027](../../DECISIONS.md#dec-0027-mdbx-runtime-settings-and-storage-failure-reporting)). Constants live in one place in the MDBX backend.
+
+### `meta` fields
+
+`meta` is the only table with ASCII string keys. It is small and never range-scanned. It holds no large values: `ack/wallet` stored serialized indexes there, and that one table reached 1.24 GB (see the 2026-12-31 measurement in [progress.md](progress.md)).
+
+| Key | Value | Check at open |
+| --- | --- | --- |
+| `schema_version` | `uint32` big-endian, starts at `1` | Unknown or newer: refuse, exit `67`. |
+| `network_id` | 16 raw bytes of `CryptoNote::CRYPTONOTE_NETWORK` | Mismatch: refuse, exit `67`. Stops a testnet database being opened as mainnet. |
+| `genesis_hash` | 32 raw bytes | Mismatch: refuse, exit `67`. |
+| `migration_complete` | `uint32` big-endian height reached by the migration; present only after slice 5.11 finishes | Used by the "both present" startup row. |
+
+The top height is not stored. It is the last key in `blocks`, read with one cursor step at open, so there is one source of truth.
 
 ### Geometry
 
-- **Decided:** the node sets initial size, growth step, and upper limit through `mdbx_env_set_geometry()`. When the disk is full, or the upper limit is reached, the write fails with a clean refusal and the database stays uncorrupted. libmdbx reports a full map as `MDBX_MAP_FULL`.
-- **Open question:** the values for initial size, growth step, and upper limit.
+Sized from the measured `ack/wallet` database, not copied from it. `ack/wallet` changed its upper limit four times between 2026-05-02 and 2026-05-22 (`1<<40` → 32 GiB → 128 GiB for migration → `--size-limit` / `--no-limit` → 128 GiB at the tip). Those changes covered file growth, not chain size. The measured file was 15.4 GB, of which `block_entries` was 7.86 GB (about the classic `blocks.dat`, 7.2 GB), free pages 4.53 GB, and `meta` 1.24 GB. The 5.1 schema is projected at about 9.5–10 GB live at the same height (about 2.08 M blocks).
+
+| Parameter | Value | Reason |
+| --- | --- | --- |
+| `size_lower` | default (`-1`) | No reason to pin a minimum. |
+| `size_now` | default (`-1`) | The file grows with the chain. |
+| `size_upper` | 32 GiB | About 3× the projected live size. It guards against runaway growth. On 64-bit it reserves address space, not disk. |
+| `growth_step` | 128 MiB | About 1–2 % of the projected size. Fewer remaps during initial sync. |
+| `shrink_threshold` | 512 MiB | 4 × growth step, so the file does not flap between sizes. |
+| `pagesize` | default (OS, 4 KiB) | The measurement plan compares 4 KiB with 16 KiB, because overflow-page rounding is where the block table wastes space. |
+| Flags | `MDBX_NOSUBDIR`, `MDBX_NORDAHEAD`, `MDBX_LIFORECLAIM` | As run on `ack/wallet`. `MDBX_NOSUBDIR` gives the `blocks.mdbx` file name. No `MDBX_WRITEMAP` (dropped in `b30861bf` for corruption risk). |
+
+- Override: `--db-max-size=<GiB>` and config key `db-max-size`. The command line wins. No `--no-limit`: an uncapped database is how `ack/wallet` hid its growth. libmdbx applies a new upper limit on the next open; no migration.
+- Warning: log a warning when the file passes 80 % of `size_upper` (about 25.6 GiB at the default).
+- At the cap: `MDBX_MAP_FULL` aborts the write transaction. The database stays at the last good block. The daemon logs the current cap and the flag, then exits `68`.
+- Disk full while growing: same clean refusal and exit `68`, with a message that says to free disk space.
+- The README documents `db-max-size` and when to raise it. Compaction is out of scope.
 
 ### Durability
 
-- **Open question:** which sync mode is used for block commits, for example `MDBX_SYNC_DURABLE` versus `MDBX_SAFE_NOSYNC` with periodic `mdbx_env_sync()`.
-- **Tradeoff against the crash-atomicity test:** `MDBX_SYNC_DURABLE` flushes each commit, so a kill during a block push reopens with the top block either entirely there or absent, and that committed block stays. `MDBX_SAFE_NOSYNC` with periodic sync still keeps the database from corrupting, but a crash can drop the last unsynced commits, so the reopened top may sit below the last accepted push. The crash-atomicity test still requires that whatever remains is a whole block, never a torn multi-table update.
+- **Decided (option C):** every commit is `MDBX_SYNC_DURABLE`. At the tip each block push or pop is one transaction. While the node is behind the network, one transaction may hold several whole blocks, bounded by 500 blocks or 2 s, whichever comes first. The bounds are a starting point to confirm in the measurement plan.
+- **Rationale:** libmdbx reuses a freed page only after a later durable commit. `ack/wallet` used `MDBX_SAFE_NOSYNC` with 1000- to 50000-block batches (`b30861bf`, `efd98e60`, `1fab70b0`). `7002c7a2` turned it off to stop "runaway file growth", and the migration tool turned it back on. The measured file had 29 % free pages. Durable commits keep page reuse working, and the bounded batches recover most of the initial-sync speed that per-block `fsync` would cost.
+- **Crash result:** at most one open batch is lost and downloaded again. The reopened top is always a whole block. No block is ever half written across tables.
+- No `MDBX_SAFE_NOSYNC`, no `MDBX_UTTERLY_NOSYNC`, and no periodic `mdbx_env_sync()` path.
 
 ### Concurrency
 
-- **Decided:** a single writer for block push and pop, plus read transactions for RPC and P2P readers. Read transactions must be short-lived so they do not hold old pages and grow the file.
-- **Note:** libmdbx 0.14.4 builds with `MDBX_TXN_CHECKOWNER` on by default (`mdbx-internals.h` in the amalgamated tree; CMake option `MDBX_TXN_CHECKOWNER`). A transaction used from a thread other than the one that began it then fails. RPC and P2P readers must begin and end each read transaction on the same thread.
-- **Open question:** whether this build keeps `MDBX_TXN_CHECKOWNER` on.
+- **Decided:** a single writer for block push and pop, plus read transactions for RPC and P2P readers.
+- **Decided (option A):** `MDBX_TXN_CHECKOWNER` stays on (the 0.14.4 default). No `MDBX_NOSTICKYTHREADS`. Rules:
+  1. Transactions are scoped RAII objects, never stored as members.
+  2. Read transactions end before the function that began them returns.
+  3. No transaction is held while waiting on the network or on locks outside storage.
+- **Rationale:** `ack/wallet` already began and ended a short transaction in each storage method (`MDBXBlockchainStorage.cpp:101-591` at `5310a9be`), so the check never triggered there. `Blockchain` serializes callers with `m_blockchain_lock`, so a transaction begun in a `Blockchain` call ends on the same thread. A long-lived read transaction holds old pages and grows the file.
 
 ### Placement
 
-- **Library fact (0.14.4):** on Windows, libmdbx now runs stricter placement checks on network, shared, and layered volumes. A refused open returns `MDBX_EREMOTE` (`ERROR_REMOTE_STORAGE_MEDIA_ERROR` on Windows). The 0.14.4 changelog records this as a backward-compatibility break, including compressed volumes where WOF is active. Cooperative mode requires a local filesystem (`mdbx.h`, `MDBX_EXCLUSIVE` notes).
-- **Open question:** how the daemon reports `MDBX_EREMOTE` (log text, exit path, and whether `--no-mdbx` is offered).
-- **conceal-desktop impact:** the in-process node opens the chain under `tools::getDefaultDataDirectory(testnet)` (`conceal-desktop/src/NodeAdapter.cpp:443-447`; Windows default is `%APPDATA%` plus the blockchain directory, `src/Common/Util.cpp:289-317`). If that volume is refused, `m_core.init` fails and desktop reports `InitFailureKind::Blockchain` / `NOT_INITIALIZED` (`conceal-desktop/src/CryptoNoteWrapper.cpp:200-203`). Desktop users cannot pass daemon flags the same way. Whether desktop shows a volume-specific message is an open question in that repository.
+- **Library fact (0.14.4):** on Windows, libmdbx refuses network, shared, layered, and compressed (WOF) volumes with `MDBX_EREMOTE`. The 0.14.4 changelog records this as a compatibility break. Cooperative mode requires a local filesystem.
+- **Decided:** the daemon logs exactly:
+
+  ```text
+  Unfortunately, MDBX storage is not supported on the volume holding <data-dir>
+  (network, shared, or compressed storage). Please restart with --no-mdbx.
+  ```
+
+  and exits `66`. No automatic fallback to `--no-mdbx`: switching backends silently would create classic files the user did not ask for.
+- **Why both backends ship:** this is the case the one-binary, two-backend design exists for. A node on a refused volume still runs, with `--no-mdbx`.
+- **conceal-desktop impact:** the in-process node opens the chain under `tools::getDefaultDataDirectory(testnet)` (`conceal-desktop/src/NodeAdapter.cpp:443-447`; Windows default is `%APPDATA%` plus the blockchain directory, `src/Common/Util.cpp:289-317`). A refused volume makes `m_core.init` fail, and `core` sets `StorageInitError::RemoteVolume`. Mapping that reason to a message, and offering classic storage by setting `coreConfig.noMdbx = true`, is a follow-up in the conceal-desktop repository.
 
 ### Directory and file names
 
-- **Open question:** on-disk MDBX directory and file names under the data directory, including the testnet subdirectory (`tools::getDefaultDataDirectory(true)` appends `/testnet`). `ack/wallet` used `mdbx_blocks`.
+- **Decided:** `<data-dir>/blockchain-mdbx/blocks.mdbx` and `<data-dir>/blockchain-mdbx/blocks.mdbx-lck`, opened with `MDBX_NOSUBDIR`. The daemon creates `blockchain-mdbx/`. Testnet: `<data-dir>/testnet/blockchain-mdbx/blocks.mdbx`.
+- **Why not libmdbx directory mode:** directory mode hardcodes `mdbx.dat` / `mdbx.lck` (`MDBX_DATANAME`, `MDBX_LOCKNAME` in `mdbx.h`). `MDBX_NOSUBDIR` keeps a descriptive file name and leaves room for other files in the directory. Tools such as `mdbx_stat -n` must be pointed at the file.
+- **Why not `mdbx_blocks`:** `ack/wallet` used `<data-dir>/mdbx_blocks` with incompatible `be_%010d` keys. If `mdbx_blocks/` exists and `blockchain-mdbx/` does not, the daemon refuses with exit `67` and never opens it.
+
+### Backend selection
+
+- **Decided:** `cn::CoreConfig` (`src/CryptoNoteCore/CoreConfig.h`) gains `bool noMdbx = false` (`--no-mdbx` / `no-mdbx=1`) and `uint64_t dbMaxSizeGiB = 32` (`--db-max-size` / `db-max-size=`). Both are registered in `CoreConfig::initOptions`. `Blockchain::init` reads only `CoreConfig`.
+- The daemon (`Daemon.cpp:132-135`) and walletd `--local` (`ConfigurationManager.cpp:46`, `:85`, `:95`) get both options from the command line and the config file with no code of their own. walletd already applies the config file first and the command line second.
+- conceal-desktop builds `CoreConfig` directly. It needs no change to use MDBX, because `noMdbx` defaults to `false`.
+- **Precedence pitfall:** a `bool_switch` is always present in a `variables_map`, with default `false`. walletd calls `coreConfig.init(cmdOptions)` after the config file, so `init` must only assign when the option is not defaulted (`!options["no-mdbx"].defaulted()`), or the command line would reset `no-mdbx=1` from the file.
 
 ## Test plan
 
@@ -195,10 +272,15 @@ No tests are written in this documentation step.
 
 1. **Key-encoding unit tests.** Ordering of heights and hashes; composite keys; round-trip of the helper header. Default comparator order must match numeric height order.
 2. **Backend comparison.** The same generated chain (`TestBlockchainGenerator` / `CoreTests`) pushed and popped through SwappedVector and through MDBX must give identical results for block, hash, transaction, and key-image lookups, and identical results across reorgs.
-3. **Crash atomicity.** Kill during a block push, reopen: the top block is either entirely there or absent.
-4. **Startup matrix.** One test per row of the table above.
-5. **`--no-mdbx` regression.** The existing 5.07 repair tests in `tests/UnitTests/TestBlockchainStorageRecovery.cpp` still pass.
-6. **Suites.** Follow the existing test-suite notes in [slice 5.0](../5.0/slice.md#test-facts):
+3. **Crash atomicity.** Kill during a block push at the tip and during a sync batch, then reopen. The top is always a whole block and no block is half written across tables. At the tip the last committed block is still there.
+4. **Startup matrix.** One test per row of the table above, checking the exit code and the `StorageInitError` reason.
+5. **`meta` checks.** Unknown schema, wrong `network_id`, and wrong `genesis_hash` each refuse with `67`.
+6. **Option precedence.** `no-mdbx=1` in the config file with no flag on the command line stays set, for the daemon and for walletd `--local`. Same for `db-max-size`.
+7. **walletd init failure.** walletd `--local` on a legacy-only data directory exits `64` instead of serving RPC.
+8. **Rollback parity.** On both backends: push N blocks, then reach height K by `rollbackBlockchainTo(K)` and, separately, by a reorg. Every table, entry count, and lookup must equal a chain pushed straight to K, before and after a reopen. A transaction whose block was popped can be mined again.
+9. **Map full.** A small `db-max-size` in a test reaches `MDBX_MAP_FULL`, refuses cleanly, exits `68`, and reopens at the last good block.
+10. **`--no-mdbx` regression.** The existing 5.07 repair tests in `tests/UnitTests/TestBlockchainStorageRecovery.cpp` still pass.
+11. **Suites.** Follow the existing test-suite notes in [slice 5.0](../5.0/slice.md#test-facts):
    - Local: `UnitTests` (and the new encoding, comparison, crash, and matrix tests once they live there), with a throwaway `HOME`.
    - `CoreTests`: slice 5.0 recorded that this suite was CI-only because it opened the default data directory. Slice 5.07 moved each `do_replay_events` run onto an isolated temp dir (`tests/CoreTests/Chaingen.h`). Comparison runs that need `CoreTests` still belong in CI unless a later note says local `CoreTests` is the default again.
    - `SystemTests` stay the local suite they are today if a daemon start is required.
@@ -219,57 +301,77 @@ On the same machine and the same chain height, measure SwappedVector and MDBX fo
 - full sync from block 0;
 - startup time on an existing chain;
 - disk size of the data directory after that height;
-- memory of the running node at that height.
+- memory of the running node at that height;
+- MDBX file size and free pages (`mdbx_stat -n -e -f -a <data-dir>/blockchain-mdbx/blocks.mdbx`) after full sync, with 4 KiB and 16 KiB pages;
+- initial-sync time with the 500-block / 2 s batch bounds against per-block durable commits;
+- startup time on an existing chain with persisted indexes (5.12) against the classic cached start (3.6 s chain load, measured 2026-12-31);
+- a full cursor scan of `blocks` with and without `MDBX_LIFORECLAIM`. Page reuse can scatter the physical layout that SwappedVector kept in block order; drop the flag if the scan cost is material.
+
+Baseline: the `ack/wallet` database measured 2026-12-31 is recorded in [progress.md](progress.md). Confirm or change `size_upper`, `growth_step`, and the batch bounds from these results.
 
 Use one machine, one chain, and one height for both backends. Do not mix a partial sync on one backend with a full sync on the other.
 
 ## Open questions
 
-- Distinct daemon exit code for "legacy data found" (must not collide with today's `1`).
-- On-disk MDBX directory and file names under the data directory, including testnet (`ack/wallet` used `mdbx_blocks`).
-- Exact `meta` encodings for schema version, network id, top height, and the migration-complete marker.
-- Geometry values: initial size, growth step, and upper limit.
-- Durability: sync mode for block commits (`MDBX_SYNC_DURABLE` versus `MDBX_SAFE_NOSYNC` with periodic sync).
-- Whether this build keeps `MDBX_TXN_CHECKOWNER` on.
-- How the daemon reports a libmdbx `MDBX_EREMOTE` refusal, and how conceal-desktop shows that failure to the user.
-- `--no-mdbx` lifetime and any later removal of SwappedVector.
-- How conceal-walletd and the conceal-desktop in-process node select a backend, since they do not take daemon flags the same way.
-- Whether walletd should keep ignoring `core.init` failure after the new refuse paths exist.
+Closed 2026-12-31 by the owner, one at a time; answers are in [Decisions](#decisions) and [MDBX runtime settings](#mdbx-runtime-settings). Remaining:
+
+- `--no-mdbx` lifetime and any later removal of SwappedVector. Deferred to a separate, later decision.
+- conceal-desktop: message per `StorageInitError` and a "use classic storage" fallback. Follow-up in that repository.
+- `checkpoint.dat` writer and reader (`TODO: verify`, see [Out of scope](#out-of-scope)). Does not block 5.1.
 
 ## Pitfalls
 
 - Do not split `Blockchain.cpp` to match `ack/wallet`.
-- Do not copy `be_%010d` keys, `MDBX_INTEGERKEY`, or the `pool_state` / `filter_records` tables.
+- Do not copy `be_%010d` keys, `MDBX_INTEGERKEY`, or the `pool_state` / `filter_records` / `block_headers` tables.
+- A storage pop that does not undo every table the push wrote is a slice failure. Check every `mdbx_del` result.
+- Do not store serialized indexes or other large values in `meta`.
+- Do not use `MDBX_SAFE_NOSYNC`, `MDBX_WRITEMAP`, or `--no-limit`.
+- `bool_switch` options are always present; assign from `CoreConfig::init` only when not defaulted.
 - Do not open an `ack/wallet` MDBX directory.
 - A hash mismatch on the libmdbx archive is fatal. Do not fall back to an unchecked download.
 - Do not vendor `external/mdbx`.
 - Do not migrate, delete, or rename classic files at daemon start.
 - `--no-mdbx` must keep the 5.07 repair path.
-- One MDBX write transaction per push or pop; a torn multi-table update is a slice failure.
+- A push or pop never spans two write transactions; a torn multi-table update is a slice failure.
 - `cmake_minimum_required(VERSION 3.5)` is unchanged. The download path is `file(DOWNLOAD)` plus `cmake -E tar`, which CMake 3.5 already supports.
 - A long-lived read transaction holds old pages and grows the MDBX file.
 - On Windows, libmdbx 0.14.4 can refuse a network, shared, or layered volume with `MDBX_EREMOTE`.
 - Slice 5.0 lists `Blockchain::init` as consensus code. Keep consensus-sensitive logic out of storage helpers.
-- PaymentGateService ignores `core.init` failure today (`PaymentGateService.cpp:160`).
+- PaymentGateService ignores `core.init` failure today (`PaymentGateService.cpp:160`). 5.1 fixes it.
 - Downloaded libmdbx is excluded from clang-tidy / clang-format; first-party MDBX files are not.
 
 ## Done so far
 
 - 2026-12-30: slice opened. Owner decisions, `ack/wallet` references, current `file:line` sites, test plan, open questions, and pitfalls recorded ([progress.md](progress.md)). No code yet.
 - 2026-12-30: corrective pass. CMake 3.5 download path, MDBX runtime settings, measurement plan, and unverified checkpoint-file path recorded. No code yet.
+- 2026-12-31: open questions closed by the owner; `ack/wallet` database measured with `mdbx_stat`. No code yet.
 
 ## Done when
 
-- [ ] Proposed DEC-0022 through DEC-0025 are accepted or amended by the owner.
+- [ ] Proposed DEC-0022 through DEC-0025 and DEC-0027 are accepted or amended by the owner.
+- [ ] walletd `--local` exits with the storage code on `core.init` failure.
+- [ ] README documents `db-max-size`.
 - [ ] Storage interface and both backends land; `Blockchain.cpp` stays whole.
 - [ ] Key-encoding unit tests pass.
 - [ ] Backend comparison tests pass for lookups and reorgs.
 - [ ] Crash-atomicity test passes.
+- [ ] Rollback parity test passes on both backends, before and after reopen.
 - [ ] One startup-matrix test per row passes.
 - [ ] `--no-mdbx` still runs the 5.07 repair tests.
 - [ ] Empty data directory creates the selected backend and can sync.
 - [ ] libmdbx 0.14.4 is obtained by the recorded policy; hash mismatch fails the configure. `cmake_minimum_required(VERSION 3.5)` stays.
 - [ ] Measurement results for SwappedVector and MDBX are recorded in [progress.md](progress.md).
-- [ ] clang-format and clang-tidy are clean on every new MDBX file and on touched lines of existing files.
 - [ ] `UnitTests` results, and CI `CoreTests` if used, are recorded in [progress.md](progress.md).
 - [ ] The roadmap Status row is ticked.
+
+### Delivery workflow
+
+Every step is required, in this order. Record each in [progress.md](progress.md).
+
+- [ ] **Red:** the tests for this slice are written first and fail without the change.
+- [ ] **Code:** the change is written by a third-party coding agent, not by the orchestrator.
+- [ ] **Green:** the same tests pass with the change, and the suites named above pass.
+- [ ] **Lint:** clang-format and clang-tidy are clean on new first-party files and on touched lines.
+- [ ] **Orchestrator verification:** the orchestrator (Perplexity Computer or the Cursor agent) reruns the tests and lint and checks the diff against this slice's scope.
+- [ ] **Human review** of the diff.
+- [ ] **Commit and push by a human**, after that review.

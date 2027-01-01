@@ -16,9 +16,11 @@ New slices keep their own log under `slices/<N>/progress.md`.
 | 5.05 | [slices/5.05/progress.md](slices/5.05/progress.md) |
 | 5.06 | [slices/5.06/progress.md](slices/5.06/progress.md) |
 | 5.07 | [slices/5.07/progress.md](slices/5.07/progress.md) |
+| 5.09 | [slices/5.09/progress.md](slices/5.09/progress.md) |
 | 5.1 | [slices/5.1/progress.md](slices/5.1/progress.md) |
 | 5.11 | [slices/5.11/progress.md](slices/5.11/progress.md) |
 | 5.12 | [slices/5.12/progress.md](slices/5.12/progress.md) |
+| 5.13 | [slices/5.13/progress.md](slices/5.13/progress.md) |
 | 6.0 | [slices/6.0/progress.md](slices/6.0/progress.md) |
 
 ## Entry shape

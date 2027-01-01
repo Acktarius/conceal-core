@@ -4,7 +4,7 @@ Status: Active
 Maintainers: Conceal contributors working on post-quantum planning, architecture, benchmarking, and implementation
 Scope: Decision tracking for Conceal post-quantum research, migration strategy, and implementation work
 
-Last updated: 2026-12-30, because a corrective pass rewrote DEC-0021 in place so the classic reader is `conceal-migrate`, set DEC-0024 `Supersedes` to none, and recorded the CMake 3.5 `file(DOWNLOAD)` path in DEC-0025. Earlier the same day Proposed DEC-0022 through DEC-0026 recorded slice 5.1 storage, key encoding, `--no-mdbx`, libmdbx download policy, and Rust through slice 5.11.
+Last updated: 2026-12-31, because the owner closed the slice 5.1 open questions: DEC-0023 gains the `meta` fields, DEC-0024 the exit codes and `CoreConfig` selection, and Proposed DEC-0027 records MDBX runtime settings and failure reporting. Earlier, 2026-12-30, a corrective pass rewrote DEC-0021 in place so the classic reader is `conceal-migrate`, set DEC-0024 `Supersedes` to none, and recorded the CMake 3.5 `file(DOWNLOAD)` path in DEC-0025. Earlier the same day Proposed DEC-0022 through DEC-0026 recorded slice 5.1 storage, key encoding, `--no-mdbx`, libmdbx download policy, and Rust through slice 5.11.
 
 ## How to use this file
 
@@ -1462,9 +1462,11 @@ None for the architecture split. Backend selection detail is [DEC-0024](#dec-002
 
 Every key is big-endian and compared with MDBX's default byte-order comparator. Do not set `MDBX_INTEGERKEY`. Heights are 4-byte big-endian `uint32`. Composite keys are concatenated big-endian fields. Keep all encoding in one helper header with its own unit tests. Sequential block inserts use `MDBX_APPEND`. Databases created by `ack/wallet` are not supported.
 
+`meta` is the one exception: small ASCII keys, never range-scanned, holding only `schema_version` (`uint32` BE, starts at 1), `network_id` (16 raw bytes of `CRYPTONOTE_NETWORK`), `genesis_hash` (32 raw bytes), and `migration_complete` (`uint32` BE height, present only after slice 5.11 finishes). The top height is not stored; it is the last key in `blocks`. No large values in `meta`.
+
 #### Rationale
 
-Big-endian bytes sort in numeric order under the default comparator, without integer-key flags or decimal padding.
+Big-endian bytes sort in numeric order under the default comparator, without integer-key flags or decimal padding. A stored top height would be a second source of truth. `ack/wallet` stored serialized indexes in `meta`; that table measured 1.24 GB (2026-12-31).
 
 #### Consequences
 
@@ -1481,12 +1483,12 @@ Owner decision 2026-12-30. `ack/wallet` string keys recorded from `origin/ack/wa
 
 #### Open questions
 
-Exact `meta` value encodings.
+None.
 
 #### Documentation impact
 
 - [slices/5.1/slice.md](slices/5.1/slice.md).
-- This entry. Last updated 2026-12-30 because slice 5.1 opened.
+- This entry. Last updated 2026-12-31 because the owner set the `meta` fields.
 
 ---
 
@@ -1512,8 +1514,13 @@ Startup matrix:
 
 - no data: create the selected backend and sync;
 - MDBX only + `--no-mdbx`: refuse to start, explain;
-- legacy only + default: refuse to start and print three choices: (1) migrate with `conceal-migrate --data-dir <dir>`, (2) move or delete `blocks.dat` and `blockindexes.dat` and resync from block 0, (3) restart with `--no-mdbx`. Exit with a distinct exit code so conceal-desktop can detect it. Never migrate, delete, or rename automatically. No interactive prompt;
-- both present: the default uses MDBX only if the migration-complete marker is set, otherwise refuses; `--no-mdbx` uses the legacy files.
+- legacy only + default: refuse to start and print three choices: (1) migrate with `conceal-migrate --data-dir <dir>`, (2) move or delete `blocks.dat` and `blockindexes.dat` and resync from block 0, (3) restart with `--no-mdbx`. Exit `64`. Never migrate, delete, or rename automatically. No interactive prompt;
+- both present: the default uses MDBX only if the migration-complete marker is set, otherwise refuses with `64`; `--no-mdbx` uses the legacy files;
+- `ack/wallet` `mdbx_blocks/` present and no `blockchain-mdbx/`: refuse with `67`, never open it.
+
+MDBX-only + `--no-mdbx` exits `65`. The storage range is `64`–`68` (`66` refused volume, `67` incompatible database, `68` map or disk full; see [DEC-0027](#dec-0027-mdbx-runtime-settings-and-storage-failure-reporting)). `core` exposes the same reason as `StorageInitError` for in-process users.
+
+Backend options live in `cn::CoreConfig` (`noMdbx`, `dbMaxSizeGiB`), registered in `CoreConfig::initOptions`. The daemon, walletd `--local`, and the conceal-desktop in-process node share that one selection point; MDBX is the default for all three. walletd `--local` checks `core.init` and exits with the storage code.
 
 The flag's lifetime and any eventual removal of SwappedVector are a separate, later decision.
 
@@ -1537,14 +1544,12 @@ Owner decision 2026-12-30. Current daemon config load keeps a command-line value
 
 #### Open questions
 
-- Distinct exit-code number.
-- How walletd and the desktop in-process node select a backend.
-- Flag lifetime and SwappedVector removal.
+- Flag lifetime and SwappedVector removal (deferred).
 
 #### Documentation impact
 
 - [slices/5.1/slice.md](slices/5.1/slice.md), [slices/5.11/slice.md](slices/5.11/slice.md), [roadmap.md](roadmap.md).
-- This entry. Last updated 2026-12-30 because `Supersedes` is none; the roadmap row already carries the MDBX-default wording.
+- This entry. Last updated 2026-12-31 because the owner set the exit codes, put backend selection in `CoreConfig`, and kept the walletd `core.init` check in slice 5.1.
 
 ---
 
@@ -1656,5 +1661,58 @@ Owner decision 2026-12-30. `ack/wallet` GUI binary was `conceald-migrate-gui` wi
 
 - [slices/5.11/slice.md](slices/5.11/slice.md), [roadmap.md](roadmap.md).
 - This entry. Last updated 2026-12-30 because slice 5.11 opened.
+
+---
+
+### DEC-0027: MDBX runtime settings and storage failure reporting
+
+- Date: 2026-12-31
+- Status: Proposed
+- Owners: Conceal contributors
+- Related work: [slice 5.1](slices/5.1/slice.md), [DEC-0023](#dec-0023-mdbx-keys-are-big-endian-and-use-the-default-byte-order-comparator), [DEC-0024](#dec-0024---no-mdbx-startup-matrix-and-legacy-data-refusal)
+- Supersedes: none
+- Superseded by: none
+- Tags: `storage`, `daemon`, `compatibility`
+
+#### Context
+
+`ack/wallet` ran MDBX with settings tuned by trial: the upper limit moved from 1 TiB to 32 GiB to 128 GiB between 2026-05-02 and 2026-05-22, and `MDBX_SAFE_NOSYNC` was turned off and on again. On 2026-12-31 `mdbx_stat` 0.12.10 read the owner's `ack/wallet` database (`~/.conceal-mdbx/mdbx_blocks`, about 2.08 M blocks): 15.4 GB file, 10.87 GB live, 4.53 GB free pages, `block_entries` 7.86 GB, `spent_key_images` 1.24 GB, `meta` 1.24 GB. The classic `blocks.dat` at a similar height is 7.2 GB.
+
+#### Decision
+
+- **Files:** `<data-dir>/blockchain-mdbx/blocks.mdbx` + `blocks.mdbx-lck`, `MDBX_NOSUBDIR`; testnet under `<data-dir>/testnet/`.
+- **Geometry:** lower and current size default, upper 32 GiB, growth 128 MiB, shrink 512 MiB, OS page size. Flags `MDBX_NOSUBDIR | MDBX_NORDAHEAD | MDBX_LIFORECLAIM`; no `MDBX_WRITEMAP`. Override `--db-max-size` / `db-max-size` in GiB; command line wins; no unlimited option. Warn at 80 %.
+- **Durability:** every commit `MDBX_SYNC_DURABLE`. At the tip one block per transaction. While behind, one transaction may hold several whole blocks, bounded by 500 blocks or 2 s (to confirm by measurement). A push or pop never spans two transactions.
+- **Concurrency:** one writer. `MDBX_TXN_CHECKOWNER` on, no `MDBX_NOSTICKYTHREADS`. Transactions are scoped RAII objects, never members; read transactions end before the function returns; no transaction is held while waiting on the network or outside locks.
+- **Failure reporting:** exit `64` legacy data, `65` MDBX only with `--no-mdbx`, `66` refused volume (`MDBX_EREMOTE`), `67` incompatible database (`ack/wallet`, schema, network, genesis), `68` map full or disk full. `core` exposes the same reason as `StorageInitError`. The refused-volume message is: "Unfortunately, MDBX storage is not supported on the volume holding <data-dir> (network, shared, or compressed storage). Please restart with --no-mdbx." No automatic backend fallback.
+- **Out of scope:** compaction; several MDBX environments per chain. Frozen read-only segment files for old ranges are a follow-up ([slice 5.13](slices/5.13/slice.md)).
+
+#### Rationale
+
+The cap guards against runaway growth, so it is sized from the measured chain with about 3× headroom, not from a round number. Durable commits keep libmdbx page reuse working; the measured 29 % free pages followed from unsynced commits. Bounded batches recover initial-sync speed without torn blocks. The thread-owner check turns cross-thread misuse into a test failure. Distinct exit codes let desktop, systemd, and scripts react per case, and the refused-volume case is why one binary keeps both backends.
+
+#### Consequences
+
+- The README documents `db-max-size`.
+- The slice 5.1 test plan adds crash-during-batch, map-full, `meta` refusal, option-precedence, and walletd init tests.
+- Slice 5.11 writes with the same durable rule.
+- Slice 5.12 (persisted indexes) ships in the same release as 5.1: a classic-backend index rebuild measured 487 s against a 3.6 s cached load at height 2,226,561 (2026-12-31).
+
+#### Compatibility impact
+
+Local storage only. Operators on refused volumes use `--no-mdbx`. systemd units should set `RestartPreventExitStatus=64 65 66 67 68`.
+
+#### Evidence
+
+Owner decisions 2026-12-31. `mdbx_stat -n -e -f -a` output recorded in [slices/5.1/progress.md](slices/5.1/progress.md). `ack/wallet` commits `b30861bf`, `7002c7a2`, `efd98e60`, `1fab70b0`, `5310a9be`.
+
+#### Open questions
+
+- Final `size_upper`, `growth_step`, page size, and batch bounds after the 5.1 measurement plan.
+
+#### Documentation impact
+
+- [slices/5.1/slice.md](slices/5.1/slice.md), [slices/5.11/slice.md](slices/5.11/slice.md), [roadmap.md](roadmap.md).
+- This entry. Last updated 2026-12-31 because the owner closed the slice 5.1 runtime questions.
 
 ---

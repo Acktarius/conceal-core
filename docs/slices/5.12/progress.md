@@ -27,3 +27,12 @@ Checks: documentation only. Slice skill requires both `slice.md` and `progress.m
 Live result: none.
 
 Next: wait for slice 5.1 storage to land, then write the persist design.
+
+## 2026-12-31 — Joins the 5.1 release
+
+A classic-backend startup measurement at height 2,226,561 showed a full index rebuild takes
+487 s against 3.6 s with the sidecar caches ([slice 5.1 progress](../5.1/progress.md)). The
+owner moved this slice into the same release as 5.1. [slice.md](slice.md) records the
+direction (indexes written in the same transaction as each block) and two new Done-when items.
+
+Next: design the index tables after 5.1's storage interface is mapped.

@@ -1,7 +1,7 @@
 # Slice 5.11 — Migration tooling
 
 - **Status:** open. Opened 2026-12-30. Documentation only; no source, CMake, or test change yet.
-- **Last updated:** 2026-12-30, because the slice opened with `conceal-migrate`, the Tauri GUI under `rust/migrate-gui`, proposed Rust plumbing, and conceal-desktop integration. Ships in the same release as [slice 5.1](../5.1/slice.md).
+- **Last updated:** 2026-12-31, because the owner set one delivery workflow for every slice (red, third-party agent code, green, lint, orchestrator verification, human review, human commit and push). Earlier, 2026-12-31: because slice 5.1 fixed the legacy-data exit code at `64` and the MDBX path at `<data-dir>/blockchain-mdbx/blocks.mdbx`; the writer uses the 5.1 durable commit rule. Earlier, 2026-12-30, because the slice opened with `conceal-migrate`, the Tauri GUI under `rust/migrate-gui`, proposed Rust plumbing, and conceal-desktop integration. Ships in the same release as [slice 5.1](../5.1/slice.md).
 - **Fork:** no. Local storage conversion only. Chain bytes and consensus rules stay the same.
 - **Decision:** Proposed [DEC-0026](../../DECISIONS.md#dec-0026-rust-enters-through-slice-511-migration-tooling). CLI name checked against [binary-naming.md](../../binary-naming.md). Storage and `--no-mdbx` policy stay in 5.1 / DEC-0022 through DEC-0025.
 
@@ -31,7 +31,7 @@ The tool never deletes the old files unless the operator passes `--remove-legacy
 2. **Name check.** [binary-naming.md](../../binary-naming.md) accepted `conceal-daemon`, `conceal-wallet`, `conceal-walletd`, and `conceal-optimizer`: branded, kebab-case, `conceal-` prefix, no legacy aliases. `conceal-migrate` matches that pattern. `ack/wallet` shipped `conceald-migrate` and `conceald-migrate-gui`; those names are not reused.
 3. **Tauri GUI** under `rust/migrate-gui`. It runs `conceal-migrate` as a process and reads its JSON progress. No linking with the C++ code. It replaces the wxWidgets GUI and the `BUILD_MIGRATION_GUI` option from `ack/wallet`.
 4. **First Rust plumbing (proposed).** Cargo workspace `rust/`, `rust-toolchain.toml`, `cargo fmt`, clippy and test in CI, and a `WITH_RUST` CMake option (off by default) so the PPA can still build without Rust.
-5. **conceal-desktop.** React to the "legacy data found" exit code by offering migration. Desktop work lives in that repository; this slice records the contract.
+5. **conceal-desktop.** React to the "legacy data found" exit code (`64`, or `StorageInitError::LegacyDataFound` for the in-process node; set in [slice 5.1](../5.1/slice.md#storage-exit-codes)) by offering migration. Desktop work lives in that repository; this slice records the contract.
 
 ## Out of scope
 
@@ -90,12 +90,12 @@ No other co-author trailers. Every commit waits for the owner's approval.
 | --- | --- |
 | CLI | `conceal-migrate`, C++, built with the daemon. Matches [binary-naming.md](../../binary-naming.md). |
 | Reader | Existing SwappedVector code, including 5.07 repair. |
-| Writer | 5.1 MDBX storage code. One write transaction per batch. Resume from MDBX top height. Check each block hash. Marker only at the end. |
+| Writer | 5.1 MDBX storage code. One durable write transaction per batch of whole blocks; no `MDBX_SAFE_NOSYNC` ([DEC-0027](../../DECISIONS.md#dec-0027-mdbx-runtime-settings-and-storage-failure-reporting)). Resume from MDBX top height. Check each block hash. Marker only at the end. |
 | Progress | One JSON line per batch. |
 | Legacy files | Kept unless `--remove-legacy` after success. |
 | GUI | Tauri, `rust/migrate-gui`, process + JSON. Replaces wxWidgets and `BUILD_MIGRATION_GUI`. |
 | Rust plumbing | Proposed: workspace `rust/`, `rust-toolchain.toml`, fmt / clippy / test in CI, `WITH_RUST` off by default. |
-| Desktop | Offer migration when the daemon exits with the 5.1 "legacy data found" code. |
+| Desktop | Offer migration when the daemon exits with the 5.1 "legacy data found" code `64`. |
 | Attribution | Same rule as slice 5.1. |
 
 ## Test plan
@@ -117,7 +117,6 @@ No tests are written in this documentation step.
 - JSON field names for progress lines.
 - Whether `conceal-migrate` is installed by Arch / Debian packages in the same release.
 - Exact conceal-desktop UX for the migration offer (that repository).
-- Distinct daemon exit code value (owned by 5.1; desktop and this slice consume it).
 
 ## Pitfalls
 
@@ -144,7 +143,18 @@ No tests are written in this documentation step.
 - [ ] Tauri GUI runs the CLI as a process.
 - [ ] Default build works with `WITH_RUST` off.
 - [ ] conceal-desktop contract for the legacy-data exit code is recorded; desktop implementation may land in that repository.
-- [ ] clang-format and clang-tidy are clean on new C++ files and touched lines.
 - [ ] Proposed DEC-0026 is accepted or amended.
 - [ ] Results are recorded in [progress.md](progress.md).
 - [ ] The roadmap Status row is ticked.
+
+### Delivery workflow
+
+Every step is required, in this order. Record each in [progress.md](progress.md).
+
+- [ ] **Red:** the tests for this slice are written first and fail without the change.
+- [ ] **Code:** the change is written by a third-party coding agent, not by the orchestrator.
+- [ ] **Green:** the same tests pass with the change, and the suites named above pass.
+- [ ] **Lint:** clang-format and clang-tidy are clean on new first-party files and on touched lines.
+- [ ] **Orchestrator verification:** the orchestrator (Perplexity Computer or the Cursor agent) reruns the tests and lint and checks the diff against this slice's scope.
+- [ ] **Human review** of the diff.
+- [ ] **Commit and push by a human**, after that review.
